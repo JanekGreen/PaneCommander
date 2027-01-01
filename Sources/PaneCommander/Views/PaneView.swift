@@ -63,7 +63,8 @@ struct PaneView: View {
                 sortDescriptor: tab.sortDescriptor,
                 isActive: isActive,
                 isEditingPath: pane.isEditingPath,
-                isPopoverOpen: appState.isBookmarksPopoverPresented,
+                isModalOpen: appState.isAnyModalOpen,
+                renamingURL: pane.renamingURL,
                 focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex
@@ -118,6 +119,36 @@ struct PaneView: View {
                 onToggleBookmarks: {
                     appState.setActivePane(side)
                     appState.toggleBookmarksPopover()
+                },
+                onCopy: {
+                    appState.setActivePane(side)
+                    appState.requestTransfer(kind: .copy)
+                },
+                onMove: {
+                    appState.setActivePane(side)
+                    appState.requestTransfer(kind: .move)
+                },
+                onBeginRename: {
+                    appState.setActivePane(side)
+                    appState.requestInlineRename()
+                },
+                onCommitRename: { originalURL, newName in
+                    appState.commitInlineRename(in: side, originalURL: originalURL, newName: newName)
+                },
+                onCancelRename: {
+                    pane.cancelInlineRename(focusTable: true)
+                },
+                onNewFolder: {
+                    appState.setActivePane(side)
+                    appState.requestNewItem(isFile: false)
+                },
+                onNewFile: {
+                    appState.setActivePane(side)
+                    appState.requestNewItem(isFile: true)
+                },
+                onDelete: { permanent in
+                    appState.setActivePane(side)
+                    appState.requestDelete(permanentOnly: permanent)
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

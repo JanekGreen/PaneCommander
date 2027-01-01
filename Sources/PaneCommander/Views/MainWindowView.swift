@@ -4,16 +4,45 @@ struct MainWindowView: View {
     @Bindable var appState: AppState
 
     var body: some View {
-        HSplitView {
-            PaneView(appState: appState, side: .left)
-                .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            HSplitView {
+                PaneView(appState: appState, side: .left)
+                    .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
 
-            PaneView(appState: appState, side: .right)
-                .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                PaneView(appState: appState, side: .right)
+                    .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            FunctionKeyBar(appState: appState)
         }
         .frame(minWidth: 700, minHeight: 420)
+        .overlay(alignment: .bottom) {
+            if let message = appState.toastMessage {
+                Text(message)
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color(nsColor: .windowBackgroundColor))
+                            .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .padding(.bottom, 44)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: appState.toastMessage)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if !appState.visibleOperationJobs.isEmpty {
+                    queueToolbarButton
+                }
+
                 Button {
                     appState.toggleBookmarksPopover()
                 } label: {
@@ -71,6 +100,92 @@ struct MainWindowView: View {
                 appState.bookmarksFeedbackMessage = nil
                 appState.pane(appState.activePane).requestTableFocus()
             }
+        }
+        .onChange(of: appState.isQueuePopoverPresented) { _, isPresented in
+            if !isPresented {
+                appState.pane(appState.activePane).requestTableFocus()
+            }
+        }
+        .sheet(item: $appState.newItemPrompt) { prompt in
+            NewItemSheet(
+                prompt: prompt,
+                onConfirm: { name in
+                    appState.confirmNewItem(name: name)
+                },
+                onCancel: {
+                    appState.cancelNewItemPrompt()
+                }
+            )
+        }
+        .sheet(item: $appState.deletePrompt) { prompt in
+            DeleteConfirmationSheet(
+                prompt: prompt,
+                onTrash: {
+                    appState.confirmDelete(permanent: false)
+                },
+                onDeletePermanently: {
+                    appState.confirmDelete(permanent: true)
+                },
+                onCancel: {
+                    appState.cancelDeletePrompt()
+                }
+            )
+        }
+        .sheet(item: $appState.transferConflictPrompt) { prompt in
+            ConflictResolutionSheet(
+                prompt: prompt,
+                onResolve: { resolution in
+                    appState.confirmTransferWithResolution(resolution)
+                },
+                onCancel: {
+                    appState.cancelTransferConflictPrompt()
+                }
+            )
+        }
+    }
+
+    private var queueToolbarButton: some View {
+        let active = appState.activeOperationJobs
+        let failedCount = appState.visibleOperationJobs.filter {
+            if case .failed = $0.status { return true }
+            return false
+        }.count
+        let dotColor: Color = !active.isEmpty ? .accentColor : (failedCount > 0 ? .red : .green)
+        let label: String
+        if let first = active.first {
+            label = "\(first.kind.shortPillTitle) \(first.percentInt)%"
+        } else if failedCount > 0 {
+            label = "\(failedCount) błąd"
+        } else {
+            label = "\(appState.visibleOperationJobs.count) ukończ."
+        }
+
+        return Button {
+            appState.toggleQueuePopover()
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
+                Text(label)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.secondary.opacity(appState.isQueuePopoverPresented ? 0.24 : 0.14))
+            )
+            .foregroundStyle(Color.primary)
+        }
+        .buttonStyle(.plain)
+        .help("Kolejka operacji w tle")
+        .popover(
+            isPresented: $appState.isQueuePopoverPresented,
+            arrowEdge: .bottom
+        ) {
+            QueuePopoverView(appState: appState)
         }
     }
 }

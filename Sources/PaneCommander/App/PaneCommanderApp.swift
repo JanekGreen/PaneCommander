@@ -94,6 +94,40 @@ struct PaneCommanderApp: App {
                 .keyboardShortcut("[", modifiers: [.command, .shift])
             }
 
+            CommandMenu("Operacje") {
+                Button("Kopiuj (F5)") {
+                    appState.requestTransfer(kind: .copy)
+                }
+
+                Button("Przenieś (F6)") {
+                    appState.requestTransfer(kind: .move)
+                }
+
+                Button("Zmień nazwę (⇧F6)") {
+                    appState.requestInlineRename()
+                }
+
+                Divider()
+
+                Button("Nowy folder (F7)") {
+                    appState.requestNewItem(isFile: false)
+                }
+
+                Button("Nowy plik (⇧F7)") {
+                    appState.requestNewItem(isFile: true)
+                }
+
+                Divider()
+
+                Button("Usuń do Kosza (F8)") {
+                    appState.requestDelete(permanentOnly: false)
+                }
+
+                Button("Usuń na stałe (⇧F8)") {
+                    appState.requestDelete(permanentOnly: true)
+                }
+            }
+
             CommandMenu("Widok") {
                 Button(appState.showHidden ? "Ukryj pliki ukryte" : "Pokaż pliki ukryte") {
                     appState.toggleShowHidden()

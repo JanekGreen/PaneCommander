@@ -422,6 +422,7 @@ final class PaneState {
     var isEditingPath: Bool = false
     var pathDraft: String = ""
     var pathValidationError: String?
+    var renamingURL: URL?
     var focusRequestID: UInt64 = 0
 
     init(side: PaneSide, initialTab: TabState) {
@@ -517,6 +518,21 @@ final class PaneState {
         }
     }
 
+    func beginInlineRename() {
+        guard let entry = activeTab.currentEntry, !entry.isParentLink else {
+            return
+        }
+        cancelEditingPath(focusTable: false)
+        renamingURL = entry.url.standardizedFileURL
+    }
+
+    func cancelInlineRename(focusTable: Bool = true) {
+        renamingURL = nil
+        if focusTable {
+            requestTableFocus()
+        }
+    }
+
     @discardableResult
     func submitPathEdit(
         _ rawInput: String,
@@ -560,6 +576,16 @@ final class AppState {
     var bookmarksPopoverTab: BookmarksPopoverTab = .search
     var bookmarksFeedbackMessage: String?
 
+    // File Operations & Background Queue (Phase 4)
+    let operationQueue: FileOperationQueue
+    var operationJobs: [FileOperationJob] = []
+    var isQueuePopoverPresented: Bool = false
+    var isShiftPressed: Bool = false
+    var newItemPrompt: NewItemPrompt?
+    var deletePrompt: DeletePrompt?
+    var transferConflictPrompt: TransferConflictPrompt?
+    var toastMessage: String?
+
     let leftPane: PaneState
     let rightPane: PaneState
 
@@ -571,6 +597,28 @@ final class AppState {
     private let bookmarksStore: any BookmarksPersisting
     @ObservationIgnored
     private let autoLoadTabs: Bool
+    @ObservationIgnored
+    private var queueObserverTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var lastFinishedJobIDs: Set<UUID> = []
+    @ObservationIgnored
+    private var toastTask: Task<Void, Never>?
+
+    var visibleOperationJobs: [FileOperationJob] {
+        operationJobs.filter(\.visibleInUI)
+    }
+
+    var activeOperationJobs: [FileOperationJob] {
+        operationJobs.filter { $0.status.isActive }
+    }
+
+    var isAnyModalOpen: Bool {
+        isBookmarksPopoverPresented
+            || isQueuePopoverPresented
+            || newItemPrompt != nil
+            || deletePrompt != nil
+            || transferConflictPrompt != nil
+    }
 
     init(
         leftInitialURL: URL? = nil,
@@ -578,11 +626,13 @@ final class AppState {
         fileSystem: any FileSystemProviding = FileSystemService(),
         watcherFactory: @escaping @MainActor () -> (any DirectoryWatching)? = { DirectoryWatcher() },
         bookmarksStore: any BookmarksPersisting = BookmarksStore(),
+        operationQueue: FileOperationQueue = FileOperationQueue(),
         autoLoad: Bool = true
     ) {
         self.fileSystem = fileSystem
         self.watcherFactory = watcherFactory
         self.bookmarksStore = bookmarksStore
+        self.operationQueue = operationQueue
         self.autoLoadTabs = autoLoad
 
         if let snapshot = bookmarksStore.load() {
@@ -631,6 +681,29 @@ final class AppState {
             leftTab.navigate(to: defaultLeft)
             rightTab.navigate(to: defaultRight)
         }
+
+        queueObserverTask = Task { [weak self] in
+            guard let queue = self?.operationQueue else { return }
+            let stream = await queue.updates()
+            for await jobs in stream {
+                guard !Task.isCancelled, let self else { break }
+                self.handleOperationJobsUpdate(jobs)
+            }
+        }
+    }
+
+    private func handleOperationJobsUpdate(_ jobs: [FileOperationJob]) {
+        operationJobs = jobs
+        let finishedNow = jobs.filter { $0.status.isFinished && !lastFinishedJobIDs.contains($0.id) }
+        guard !finishedNow.isEmpty else { return }
+        for job in finishedNow {
+            lastFinishedJobIDs.insert(job.id)
+            if case .failed(let message) = job.status {
+                showToast("Błąd: \(message)")
+            }
+        }
+        leftPane.activeTab.reload(preservingFocus: true)
+        rightPane.activeTab.reload(preservingFocus: true)
     }
 
     private func showHiddenProvider() -> @MainActor () -> Bool {
@@ -740,9 +813,20 @@ final class AppState {
         if isBookmarksPopoverPresented {
             closeBookmarksPopover()
         } else {
+            isQueuePopoverPresented = false
             bookmarksFeedbackMessage = nil
             bookmarksPopoverTab = .search
             isBookmarksPopoverPresented = true
+        }
+    }
+
+    func toggleQueuePopover() {
+        if isQueuePopoverPresented {
+            isQueuePopoverPresented = false
+            pane(activePane).requestTableFocus()
+        } else {
+            isBookmarksPopoverPresented = false
+            isQueuePopoverPresented = true
         }
     }
 
@@ -903,6 +987,216 @@ final class AppState {
     private func persistBookmarks() {
         let snapshot = BookmarksSnapshot(bookmarks: bookmarks, recentFolders: recentFolders)
         try? bookmarksStore.save(snapshot)
+    }
+
+    // MARK: - File Operations (Phase 4)
+
+    func actionTargets(in side: PaneSide) -> [FileEntry] {
+        let tab = pane(side).activeTab
+        if !tab.markedURLs.isEmpty {
+            return tab.rawEntries.filter { entry in
+                !entry.isParentLink && tab.markedURLs.contains(entry.url.standardizedFileURL)
+            }
+        }
+        guard let current = tab.currentEntry, !current.isParentLink else {
+            return []
+        }
+        return [current]
+    }
+
+    func requestTransfer(kind: FileOperationKind) {
+        guard kind.isTransfer else { return }
+        let srcSide = activePane
+        let dstSide = srcSide.opposite
+        let srcTab = pane(srcSide).activeTab
+        let dstURL = pane(dstSide).activeTab.currentURL.standardizedFileURL
+        let targets = actionTargets(in: srcSide)
+
+        guard !targets.isEmpty else {
+            showToast("Wybierz plik lub folder do operacji.")
+            return
+        }
+        if kind == .move && srcTab.currentURL.standardizedFileURL == dstURL {
+            showToast("Oba panele wskazują ten sam katalog.")
+            return
+        }
+
+        let sourceURLs = targets.map(\.url)
+        let conflicts = FileOperationHelpers.detectConflicts(sources: sourceURLs, destinationDirectory: dstURL)
+        if !conflicts.isEmpty {
+            transferConflictPrompt = TransferConflictPrompt(
+                kind: kind,
+                sourceURLs: sourceURLs,
+                destinationDirectory: dstURL,
+                conflictingNames: conflicts,
+                sourceSide: srcSide
+            )
+            return
+        }
+
+        enqueueTransfer(
+            kind: kind,
+            sourceURLs: sourceURLs,
+            destinationDirectory: dstURL,
+            resolution: .overwrite,
+            sourceSide: srcSide
+        )
+    }
+
+    func confirmTransferWithResolution(_ resolution: NameConflictResolution) {
+        guard let prompt = transferConflictPrompt else { return }
+        transferConflictPrompt = nil
+        enqueueTransfer(
+            kind: prompt.kind,
+            sourceURLs: prompt.sourceURLs,
+            destinationDirectory: prompt.destinationDirectory,
+            resolution: resolution,
+            sourceSide: prompt.sourceSide
+        )
+        pane(activePane).requestTableFocus()
+    }
+
+    func cancelTransferConflictPrompt() {
+        transferConflictPrompt = nil
+        pane(activePane).requestTableFocus()
+    }
+
+    private func enqueueTransfer(
+        kind: FileOperationKind,
+        sourceURLs: [URL],
+        destinationDirectory: URL,
+        resolution: NameConflictResolution,
+        sourceSide: PaneSide
+    ) {
+        pane(sourceSide).activeTab.markedURLs.removeAll()
+        let queue = operationQueue
+        Task {
+            await queue.enqueue(
+                kind: kind,
+                sourceURLs: sourceURLs,
+                destinationDirectory: destinationDirectory,
+                conflictResolution: resolution
+            )
+        }
+    }
+
+    func requestNewItem(isFile: Bool) {
+        let side = activePane
+        let dirURL = pane(side).activeTab.currentURL.standardizedFileURL
+        newItemPrompt = NewItemPrompt(directoryURL: dirURL, isFile: isFile, paneSide: side)
+    }
+
+    func confirmNewItem(name: String) -> String? {
+        guard let prompt = newItemPrompt else { return nil }
+        do {
+            let createdURL = prompt.isFile
+                ? try FileOperationHelpers.createEmptyFile(named: name, in: prompt.directoryURL)
+                : try FileOperationHelpers.createDirectory(named: name, in: prompt.directoryURL)
+            newItemPrompt = nil
+            let tab = pane(prompt.paneSide).activeTab
+            tab.navigate(to: prompt.directoryURL, selectingChildURL: createdURL)
+            showToast(prompt.isFile ? "Utworzono plik: \(createdURL.lastPathComponent)" : "Utworzono folder: \(createdURL.lastPathComponent)")
+            pane(prompt.paneSide).requestTableFocus()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func cancelNewItemPrompt() {
+        newItemPrompt = nil
+        pane(activePane).requestTableFocus()
+    }
+
+    func requestInlineRename() {
+        let targetPane = pane(activePane)
+        guard let entry = targetPane.activeTab.currentEntry, !entry.isParentLink else {
+            showToast("Wybierz plik lub folder do zmiany nazwy.")
+            return
+        }
+        targetPane.beginInlineRename()
+    }
+
+    func commitInlineRename(in side: PaneSide, originalURL: URL, newName: String) {
+        let targetPane = pane(side)
+        targetPane.renamingURL = nil
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed == originalURL.lastPathComponent || trimmed.isEmpty {
+            targetPane.requestTableFocus()
+            return
+        }
+        do {
+            let renamedURL = try FileOperationHelpers.renameItem(at: originalURL, to: trimmed)
+            let tab = targetPane.activeTab
+            let stdOld = originalURL.standardizedFileURL
+            if tab.markedURLs.remove(stdOld) != nil {
+                tab.markedURLs.insert(renamedURL.standardizedFileURL)
+            }
+            tab.navigate(to: tab.currentURL, selectingChildURL: renamedURL)
+            showToast("Zmieniono nazwę: \(renamedURL.lastPathComponent)")
+        } catch {
+            showToast("Błąd zmiany nazwy: \(error.localizedDescription)")
+        }
+        targetPane.requestTableFocus()
+    }
+
+    func requestDelete(permanentOnly: Bool) {
+        let side = activePane
+        let targets = actionTargets(in: side)
+        guard !targets.isEmpty else {
+            showToast("Wybierz plik lub folder do usunięcia.")
+            return
+        }
+        deletePrompt = DeletePrompt(targets: targets, permanentOnly: permanentOnly, paneSide: side)
+    }
+
+    func confirmDelete(permanent: Bool) {
+        guard let prompt = deletePrompt else { return }
+        deletePrompt = nil
+        let urls = prompt.targets.map(\.url)
+        pane(prompt.paneSide).activeTab.markedURLs.removeAll()
+        let kind: FileOperationKind = permanent ? .deletePermanently : .trash
+        let queue = operationQueue
+        Task {
+            await queue.enqueue(kind: kind, sourceURLs: urls)
+        }
+        pane(activePane).requestTableFocus()
+    }
+
+    func cancelDeletePrompt() {
+        deletePrompt = nil
+        pane(activePane).requestTableFocus()
+    }
+
+    func cancelOperation(id: UUID) {
+        let queue = operationQueue
+        Task {
+            await queue.cancelJob(id: id)
+        }
+    }
+
+    func clearFinishedOperations() {
+        let queue = operationQueue
+        Task {
+            await queue.clearFinishedJobs()
+        }
+        if visibleOperationJobs.allSatisfy({ $0.status.isFinished }) {
+            isQueuePopoverPresented = false
+        }
+    }
+
+    func showToast(_ message: String) {
+        toastMessage = message
+        toastTask?.cancel()
+        toastTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(2.6))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
     }
 
     // MARK: - View & Navigation

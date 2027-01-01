@@ -10,7 +10,8 @@ struct FileTableView: NSViewRepresentable {
     let sortDescriptor: FileSortDescriptor
     let isActive: Bool
     let isEditingPath: Bool
-    let isPopoverOpen: Bool
+    let isModalOpen: Bool
+    let renamingURL: URL?
     let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
@@ -29,6 +30,14 @@ struct FileTableView: NSViewRepresentable {
     let onEditPath: () -> Void
     let onCycleTab: (Bool) -> Void
     let onToggleBookmarks: () -> Void
+    let onCopy: () -> Void
+    let onMove: () -> Void
+    let onBeginRename: () -> Void
+    let onCommitRename: (URL, String) -> Void
+    let onCancelRename: () -> Void
+    let onNewFolder: () -> Void
+    let onNewFile: () -> Void
+    let onDelete: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -69,7 +78,7 @@ struct FileTableView: NSViewRepresentable {
 
         let coordinator = context.coordinator
         tableView.isPaneActive = isActive
-        tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isPopoverOpen
+        tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isModalOpen && renamingURL == nil
         tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
         tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
         tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
@@ -84,6 +93,12 @@ struct FileTableView: NSViewRepresentable {
         tableView.onEditPath = { [weak coordinator] in coordinator?.parent.onEditPath() }
         tableView.onCycleTab = { [weak coordinator] forward in coordinator?.parent.onCycleTab(forward) }
         tableView.onToggleBookmarks = { [weak coordinator] in coordinator?.parent.onToggleBookmarks() }
+        tableView.onCopy = { [weak coordinator] in coordinator?.parent.onCopy() }
+        tableView.onMove = { [weak coordinator] in coordinator?.parent.onMove() }
+        tableView.onBeginRename = { [weak coordinator] in coordinator?.parent.onBeginRename() }
+        tableView.onNewFolder = { [weak coordinator] in coordinator?.parent.onNewFolder() }
+        tableView.onNewFile = { [weak coordinator] in coordinator?.parent.onNewFile() }
+        tableView.onDelete = { [weak coordinator] permanent in coordinator?.parent.onDelete(permanent) }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -120,7 +135,7 @@ struct FileTableView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
         var parent: FileTableView
         weak var tableView: CommanderTableView?
 
@@ -130,10 +145,13 @@ struct FileTableView: NSViewRepresentable {
         private var lastSortDescriptor: FileSortDescriptor?
         private var lastIsActive: Bool?
         private var lastIsEditingPath: Bool = false
-        private var lastIsPopoverOpen: Bool = false
+        private var lastIsModalOpen: Bool = false
+        private var lastRenamingURL: URL?
         private var lastFocusRequestID: UInt64 = 0
         private var lastCursorIndex: Int = -1
         private var isProgrammaticUpdate = false
+        private var isFinishingRename = false
+        private weak var activeRenameCell: CommanderNameCellView?
         nonisolated(unsafe) private var windowObservers: [NSObjectProtocol] = []
         private weak var observedWindow: NSWindow?
 
@@ -183,7 +201,7 @@ struct FileTableView: NSViewRepresentable {
             guard let tableView else { return }
             attachWindowObserversIfNeeded(for: tableView.window)
             tableView.isPaneActive = state.isActive
-            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isPopoverOpen
+            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil
 
             isProgrammaticUpdate = true
             defer { isProgrammaticUpdate = false }
@@ -209,11 +227,13 @@ struct FileTableView: NSViewRepresentable {
             let marksChanged = lastMarkedURLs != state.markedURLs
             let activeChanged = lastIsActive != state.isActive
             let wasEditingPath = lastIsEditingPath && !state.isEditingPath
-            let wasPopoverOpen = lastIsPopoverOpen && !state.isPopoverOpen
+            let wasModalOpen = lastIsModalOpen && !state.isModalOpen
+            let wasRenaming = lastRenamingURL != nil && state.renamingURL == nil
+            let renameStarted = lastRenamingURL != state.renamingURL && state.renamingURL != nil
             let focusRequestChanged = lastFocusRequestID != state.focusRequestID
 
             lastIsEditingPath = state.isEditingPath
-            lastIsPopoverOpen = state.isPopoverOpen
+            lastIsModalOpen = state.isModalOpen
             lastFocusRequestID = state.focusRequestID
 
             if entriesChanged {
@@ -250,13 +270,41 @@ struct FileTableView: NSViewRepresentable {
                 refreshVisibleRowStyles()
             }
 
-            if state.isActive && !state.isEditingPath && !state.isPopoverOpen
-                && (activeChanged || wasEditingPath || wasPopoverOpen || focusRequestChanged) {
+            if wasRenaming {
+                activeRenameCell?.endEditing()
+                activeRenameCell = nil
+                lastRenamingURL = nil
+            }
+
+            if renameStarted, let targetURL = state.renamingURL?.standardizedFileURL {
+                lastRenamingURL = targetURL
+                if let row = lastEntries.firstIndex(where: { !$0.isParentLink && $0.url.standardizedFileURL == targetURL }) {
+                    tableView.scrollRowToVisible(row)
+                    let entry = lastEntries[row]
+                    DispatchQueue.main.async { [weak self, weak tableView] in
+                        guard let self, let tableView, self.parent.renamingURL?.standardizedFileURL == targetURL else { return }
+                        if let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? CommanderNameCellView {
+                            self.isFinishingRename = false
+                            self.activeRenameCell = cell
+                            let selectStemOnly = !entry.isDirectory && !entry.isHidden
+                            cell.beginEditing(delegate: self, selectStemOnly: selectStemOnly)
+                        }
+                    }
+                } else {
+                    lastRenamingURL = nil
+                    DispatchQueue.main.async { [weak self] in
+                        self?.parent.onCancelRename()
+                    }
+                }
+            }
+
+            if state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil
+                && (activeChanged || wasEditingPath || wasModalOpen || wasRenaming || focusRequestChanged) {
                 if let window = tableView.window, window.firstResponder !== tableView {
                     DispatchQueue.main.async { [weak self, weak tableView, weak window] in
                         guard let self, let tableView, let window else { return }
-                        if self.parent.isActive, !self.parent.isEditingPath, !self.parent.isPopoverOpen,
-                           window.firstResponder !== tableView {
+                        if self.parent.isActive, !self.parent.isEditingPath, !self.parent.isModalOpen,
+                           self.parent.renamingURL == nil, window.firstResponder !== tableView {
                             window.makeFirstResponder(tableView)
                         }
                     }
@@ -430,6 +478,41 @@ struct FileTableView: NSViewRepresentable {
             parent.onBecomeActive()
             parent.onSelectionChange(selected)
         }
+
+        // MARK: - Inline Rename (NSTextFieldDelegate)
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            guard let targetURL = lastRenamingURL else { return false }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                guard !isFinishingRename else { return true }
+                isFinishingRename = true
+                let newName = control.stringValue
+                activeRenameCell?.endEditing()
+                activeRenameCell = nil
+                lastRenamingURL = nil
+                parent.onCommitRename(targetURL, newName)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                guard !isFinishingRename else { return true }
+                isFinishingRename = true
+                activeRenameCell?.endEditing()
+                activeRenameCell = nil
+                lastRenamingURL = nil
+                parent.onCancelRename()
+                return true
+            }
+            return false
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            guard !isFinishingRename, lastRenamingURL != nil else { return }
+            isFinishingRename = true
+            activeRenameCell?.endEditing()
+            activeRenameCell = nil
+            lastRenamingURL = nil
+            parent.onCancelRename()
+        }
     }
 }
 
@@ -454,6 +537,12 @@ final class CommanderTableView: NSTableView {
     var onEditPath: (() -> Void)?
     var onCycleTab: ((Bool) -> Void)?
     var onToggleBookmarks: (() -> Void)?
+    var onCopy: (() -> Void)?
+    var onMove: (() -> Void)?
+    var onBeginRename: (() -> Void)?
+    var onNewFolder: (() -> Void)?
+    var onNewFile: (() -> Void)?
+    var onDelete: ((Bool) -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -571,6 +660,38 @@ final class CommanderTableView: NSTableView {
         case 49: // Space
             if mods.isEmpty {
                 onToggleMark?()
+                return
+            }
+        case 96: // F5
+            if mods.isEmpty {
+                onCopy?()
+                return
+            }
+        case 97: // F6
+            if mods.isEmpty {
+                onMove?()
+                return
+            }
+            if mods == .shift {
+                onBeginRename?()
+                return
+            }
+        case 98: // F7
+            if mods.isEmpty {
+                onNewFolder?()
+                return
+            }
+            if mods == .shift {
+                onNewFile?()
+                return
+            }
+        case 100: // F8
+            if mods.isEmpty {
+                onDelete?(false)
+                return
+            }
+            if mods == .shift {
+                onDelete?(true)
                 return
             }
         case 115: // Home
@@ -751,6 +872,9 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
         isHidden: Bool,
         isParentLink: Bool
     ) {
+        if nameField.isEditable {
+            endEditing()
+        }
         nameField.stringValue = title
         iconView.image = icon
         applyStyle(
@@ -759,6 +883,37 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
             isHidden: isHidden,
             isParentLink: isParentLink
         )
+    }
+
+    func beginEditing(delegate: NSTextFieldDelegate, selectStemOnly: Bool) {
+        nameField.isEditable = true
+        nameField.isSelectable = true
+        nameField.isBezeled = true
+        nameField.drawsBackground = true
+        nameField.backgroundColor = .textBackgroundColor
+        nameField.textColor = .labelColor
+        nameField.focusRingType = .default
+        nameField.delegate = delegate
+
+        window?.makeFirstResponder(nameField)
+        if let editor = nameField.currentEditor() {
+            let text = nameField.stringValue
+            if selectStemOnly, let dotIndex = text.lastIndex(of: "."), dotIndex > text.startIndex {
+                let stemLength = text.distance(from: text.startIndex, to: dotIndex)
+                editor.selectedRange = NSRange(location: 0, length: stemLength)
+            } else {
+                editor.selectAll(nil)
+            }
+        }
+    }
+
+    func endEditing() {
+        nameField.delegate = nil
+        nameField.isEditable = false
+        nameField.isSelectable = false
+        nameField.isBezeled = false
+        nameField.drawsBackground = false
+        nameField.focusRingType = .none
     }
 
     func applyStyle(
