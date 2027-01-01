@@ -1,10 +1,208 @@
 # PaneCommander
 
-Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple Silicon `arm64`)** wzorowany na Total Commanderze. Zbudowany w **Swift 6 + SwiftUI** z wykorzystaniem komponentów **AppKit** (`NSTableView`, `QLPreviewPanel`, `NSMetadataQuery`) dla maksymalnej wydajności, pełnej obsługi klawiaturą oraz natywnego wyglądu systemowego (tryb jasny i ciemny).
+[English](#english) · [Polski](#polski)
+
+![PaneCommander screenshot](docs/screenshot.jpg)
 
 ---
 
-## Najważniejsze funkcje
+## English
+
+A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `arm64`)** inspired by Total Commander. Built with **Swift 6 + SwiftUI** and targeted **AppKit** components (`NSTableView`, `QLPreviewPanel`, `NSMetadataQuery`) for maximum performance, full keyboard navigation, and native Light/Dark mode support.
+
+### Key Features
+
+* **Two independent panes (50% / 50%)** — virtualized `NSTableView` (120 Hz) with 5 sortable columns (`Nazwa` / Name, `Roz.` / Ext, `Rozmiar` / Size, `Utworzono` / Created, `Zmodyfikowano` / Modified), folders and `..` pinned at the top, and live filesystem watching (`DispatchSource` `O_EVTONLY`).
+* **Home directory on launch** — both panes open in `~` by default.
+* **Tabs, Breadcrumbs & Quick Filter** — multiple tabs per pane, clickable path segments with inline path editing (`⌘L`, supporting `~` and validation), and instant Quick Filter activated by typing directly in the list.
+* **Bookmarks (`⌘D`) without a sidebar** — popover with `Szukaj` (Search) and `Organizuj` (Organize) tabs, open-tab deduplication badges (`Aktywna karta` / `Karta #N`), collapsible `Ostatnio odwiedzane` (Recent folders), and JSON persistence in `~/Library/Application Support/PaneCommander/bookmarks.json`.
+* **Asynchronous Background Operation Queue (`FileOperationQueue`)**:
+  * Copy (`F5`), move (`F6`), inline rename (`⇧F6`), new folder/file (`F7` / `⇧F7`), Trash (`F8`), and permanent delete (`⇧F8`).
+  * APFS fast path (`COPYFILE_CLONE` / atomic `moveItem`) and 4 MB streaming copy with live byte progress, speed (MB/s), and mid-flight cancellation cleanup.
+  * Name conflict resolution (`Nadpisz` / Overwrite, `Pomiń` / Skip, `Zachowaj oba` / Keep both).
+  * Fast operations (<300 ms) finish silently; longer jobs automatically display a progress pill and queue popover in the toolbar.
+* **`.zip` and `.rar` Archives**:
+  * Browse inside `.zip` and `.rar` archives in read-only mode with a `ZIP` / `RAR` badge in breadcrumbs.
+  * `.zip`: pure-Swift Central Directory reader (ZIP/ZIP64 + UTF-8) plus system `zip`, `ditto`, and `unzip`.
+  * `.rar`: bundled **`unar` / `lsar`** binaries (LGPL-2.1-or-later) with automatic fallback to system `/usr/bin/bsdtar` (`libarchive`) and password-protected archive detection.
+  * Pack to `.zip` (`⌥F5`), unpack full `.zip` / `.rar` archives (`⌥F9`), and selectively extract entries from inside an open archive (`F5`).
+* **Preview, Search & Integrations**:
+  * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
+  * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
+  * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support.
+* **Performance & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
+
+### Requirements
+
+* **macOS 15.0+** (Apple Silicon `arm64`)
+* **Swift 6** (Xcode or Swift Command Line Tools)
+
+### Build, Test & Install
+
+#### Build and run with SwiftPM
+
+```zsh
+swift build
+swift run
+```
+
+#### Unit tests
+
+```zsh
+swift test --disable-xctest --no-parallel
+```
+
+> **Note (Command Line Tools without full Xcode):** if `swift test` cannot locate `Testing.framework`, pass the CLT framework paths:
+> ```zsh
+> swift test --disable-xctest --no-parallel \
+>   -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
+>   -Xlinker -F -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
+>   -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
+>   -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
+> ```
+
+#### Package as `.app` bundle (Apple Silicon)
+
+Builds a `release` (`arm64`) executable, generates the icon if missing, copies `AppIcon.icns`, `Info.plist`, and bundled `unar` / `lsar`, ad-hoc signs the bundle, and verifies the signature:
+
+```zsh
+./Scripts/build_app.sh
+```
+
+Install into `/Applications`:
+
+```zsh
+rm -rf /Applications/PaneCommander.app && cp -R "dist/PaneCommander.app" /Applications/
+```
+
+#### Regenerate the app icon
+
+```zsh
+swift Scripts/generate_icon.swift
+# optionally save a 1024×1024 PNG preview:
+swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
+```
+
+### Keyboard Shortcuts
+
+#### Navigation & Selection
+| Shortcut | Action |
+| :--- | :--- |
+| `Tab` | Switch active pane (left ↔ right) |
+| `↑` / `↓` | Move cursor |
+| `Home` / `End` | Jump to top / bottom of list |
+| `Enter` / `⌘↓` / double-click | Enter folder or archive (`.zip` / `.rar`), or open file |
+| `Backspace` / `⌘↑` | Shrink quick filter or navigate to parent directory (`..`) |
+| `Space` | Toggle mark on item and advance cursor down |
+| *Any printable key* | Start / append to Quick Filter |
+| `Esc` | Clear Quick Filter / dismiss modal or inline editor |
+| `⌘L` | Edit path in breadcrumbs (supports `~`, confirm with `Enter`) |
+
+#### Tabs
+| Shortcut | Action |
+| :--- | :--- |
+| `⌘T` | New tab in active pane |
+| `⌘W` | Close active tab (window closes with `⌘⇧W`) |
+| `⌘⇧]` / `⌃Tab` | Next tab in active pane |
+| `⌘⇧[` / `⌃⇧Tab` | Previous tab in active pane |
+
+#### Bookmarks, Search & View
+| Shortcut | Action |
+| :--- | :--- |
+| `⌘D` | Bookmarks popover (`Enter` switches to existing tab or opens in current tab; `⌘Enter` forces new tab) |
+| `⌘F` | Search palette (Spotlight / Disk Scan) |
+| `⌘.` | Toggle hidden files (`.dotfiles`) |
+| `⌘R` | Refresh active pane |
+| `F3` | QuickLook preview |
+| `F12` | Open current directory in `Terminal.app` |
+
+#### File Operations & Archives
+| Shortcut | Action |
+| :--- | :--- |
+| `F5` | Copy to opposite pane (or extract selected entries from inside an archive) |
+| `⌥F5` | Pack selected items into a `.zip` archive |
+| `⌥F9` | Unpack `.zip` or `.rar` archive under cursor |
+| `F6` | Move to opposite pane |
+| `⇧F6` | Inline rename |
+| `F7` | New folder |
+| `⇧F7` | New empty file |
+| `F8` | Move to Trash (with confirmation and option to delete permanently) |
+| `⇧F8` | Delete permanently (bypasses Trash) |
+
+### Project Structure
+
+```text
+.
+├── Package.swift
+├── README.md
+├── Scripts/
+│   ├── build_app.sh              # Builds and ad-hoc signs dist/PaneCommander.app (arm64)
+│   └── generate_icon.swift       # Generates dark-green "PC" icon → AppIcon.icns
+├── Sources/PaneCommander/
+│   ├── App/
+│   │   ├── PaneCommanderApp.swift
+│   │   └── AppState.swift
+│   ├── Models/
+│   │   ├── ArchiveLocation.swift
+│   │   ├── Bookmark.swift
+│   │   ├── FileEntry.swift
+│   │   ├── FileOperationJob.swift
+│   │   ├── PathResolver.swift
+│   │   └── SortDescriptor.swift
+│   ├── Resources/
+│   │   ├── AppIcon.icns
+│   │   └── bin/                  # Bundled unar, lsar, and UNAR-LICENSE.txt
+│   ├── Services/
+│   │   ├── ArchiveService.swift
+│   │   ├── BookmarksStore.swift
+│   │   ├── DirectoryWatcher.swift
+│   │   ├── FileOperationQueue.swift
+│   │   ├── FileSystemService.swift
+│   │   ├── IconProvider.swift
+│   │   ├── QuickLookController.swift
+│   │   ├── SpotlightSearchService.swift
+│   │   └── TerminalLauncher.swift
+│   └── Views/
+│       ├── ArchiveSheets.swift
+│       ├── BookmarksPopoverView.swift
+│       ├── BreadcrumbsBar.swift
+│       ├── FileOperationSheets.swift
+│       ├── FileTableView.swift
+│       ├── FunctionKeyBar.swift
+│       ├── MainWindowView.swift
+│       ├── PaneView.swift
+│       ├── QueuePopoverView.swift
+│       ├── SearchPaletteView.swift
+│       └── TabBarView.swift
+├── Tests/PaneCommanderTests/     # 51 tests in 8 suites (Swift Testing)
+└── docs/
+    ├── mockup.html
+    ├── plan.md
+    ├── screenshot.jpg
+    └── spec.md
+```
+
+### Bundled Third-Party Components
+
+* **`unar` / `lsar`** ([The Unarchiver command-line tools](https://theunarchiver.com/command-line)) — native `arm64` binaries stored in `Sources/PaneCommander/Resources/bin/` and copied into `PaneCommander.app/Contents/Resources/bin/`.
+  * **License:** LGPL-2.1-or-later — full text in [`Sources/PaneCommander/Resources/bin/UNAR-LICENSE.txt`](./Sources/PaneCommander/Resources/bin/UNAR-LICENSE.txt).
+  * Creating `.rar` archives is not supported (RAR compression is proprietary — `⌥F5` packs to `.zip`).
+
+### Project Documentation
+
+*(Currently written in Polish.)*
+
+* Functional specification: [`docs/spec.md`](./docs/spec.md)
+* Implementation plan: [`docs/plan.md`](./docs/plan.md)
+* Reference UI prototype: [`docs/mockup.html`](./docs/mockup.html)
+
+---
+
+## Polski
+
+Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple Silicon `arm64`)** wzorowany na Total Commanderze. Zbudowany w **Swift 6 + SwiftUI** z wykorzystaniem komponentów **AppKit** (`NSTableView`, `QLPreviewPanel`, `NSMetadataQuery`) dla maksymalnej wydajności, pełnej obsługi klawiaturą oraz natywnego wyglądu systemowego (tryb jasny i ciemny).
+
+### Najważniejsze funkcje
 
 * **Dwa niezależne panele (50% / 50%)** — wirtualizowana tabela `NSTableView` (120 Hz) z 5 sortowalnymi kolumnami (`Nazwa`, `Roz.`, `Rozmiar`, `Utworzono`, `Zmodyfikowano`), katalogami i wpisem `..` przypiętymi na górze oraz automatycznym odświeżaniem zmian na dysku (`DispatchSource` `O_EVTONLY`).
 * **Katalog domowy na start** — oba panele domyślnie otwierają się w `~`.
@@ -26,25 +224,21 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`.
 * **Wydajność i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
 
----
-
-## Wymagania
+### Wymagania
 
 * **macOS 15.0+** (Apple Silicon `arm64`)
 * **Swift 6** (Xcode lub Swift Command Line Tools)
 
----
+### Budowanie, testy i instalacja
 
-## Budowanie, testy i instalacja
-
-### Budowanie i uruchamianie z SwiftPM
+#### Budowanie i uruchamianie z SwiftPM
 
 ```zsh
 swift build
 swift run
 ```
 
-### Testy jednostkowe
+#### Testy jednostkowe
 
 ```zsh
 swift test --disable-xctest --no-parallel
@@ -59,7 +253,7 @@ swift test --disable-xctest --no-parallel
 >   -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 > ```
 
-### Pakowanie gotowej aplikacji `.app` (Apple Silicon)
+#### Pakowanie gotowej aplikacji `.app` (Apple Silicon)
 
 Skrypt buduje binarkę `release` (`arm64`), generuje ikonę jeśli jej brakuje, kopiuje `AppIcon.icns`, `Info.plist` oraz zbundlowane narzędzia `unar` / `lsar`, podpisuje paczkę ad-hoc i weryfikuje podpis:
 
@@ -73,7 +267,7 @@ Instalacja do `/Applications`:
 rm -rf /Applications/PaneCommander.app && cp -R "dist/PaneCommander.app" /Applications/
 ```
 
-### Ponowne wygenerowanie ikony aplikacji
+#### Ponowne wygenerowanie ikony aplikacji
 
 ```zsh
 swift Scripts/generate_icon.swift
@@ -81,11 +275,9 @@ swift Scripts/generate_icon.swift
 swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 ```
 
----
+### Skróty klawiszowe
 
-## Skróty klawiszowe
-
-### Nawigacja i zaznaczanie
+#### Nawigacja i zaznaczanie
 | Skrót | Działanie |
 | :--- | :--- |
 | `Tab` | Przełączenie aktywnego panelu (lewy ↔ prawy) |
@@ -98,7 +290,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `Esc` | Wyczyszczenie szybkiego filtra / zamknięcie modala lub edycji |
 | `⌘L` | Edycja ścieżki w pasku breadcrumbs (obsługa `~`, zatwierdzenie `Enter`) |
 
-### Zakładki
+#### Zakładki
 | Skrót | Działanie |
 | :--- | :--- |
 | `⌘T` | Nowa karta w aktywnym panelu |
@@ -106,7 +298,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `⌘⇧]` / `⌃Tab` | Następna karta w aktywnym panelu |
 | `⌘⇧[` / `⌃⇧Tab` | Poprzednia karta w aktywnym panelu |
 
-### Ulubione, wyszukiwanie i widok
+#### Ulubione, wyszukiwanie i widok
 | Skrót | Działanie |
 | :--- | :--- |
 | `⌘D` | Popover Ulubionych (`Enter` przełącza istniejącą kartę lub otwiera w bieżącej; `⌘Enter` wymusza nową kartę) |
@@ -116,7 +308,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `F3` | Podgląd QuickLook |
 | `F12` | Otwórz bieżący katalog w `Terminal.app` |
 
-### Operacje na plikach i archiwa
+#### Operacje na plikach i archiwa
 | Skrót | Działanie |
 | :--- | :--- |
 | `F5` | Kopiuj do przeciwnego panelu (lub wypakuj zaznaczone elementy z wnętrza archiwum) |
@@ -129,9 +321,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `F8` | Usuń do Kosza (z potwierdzeniem i opcją trwałego usunięcia) |
 | `⇧F8` | Usuń na stałe z pominięciem Kosza |
 
----
-
-## Struktura projektu
+### Struktura projektu
 
 ```text
 .
@@ -180,20 +370,17 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 └── docs/
     ├── mockup.html
     ├── plan.md
+    ├── screenshot.jpg
     └── spec.md
 ```
 
----
-
-## Zbundlowane komponenty zewnętrzne
+### Zbundlowane komponenty zewnętrzne
 
 * **`unar` / `lsar`** ([The Unarchiver command-line tools](https://theunarchiver.com/command-line)) — natywne binarki `arm64` umieszczone w `Sources/PaneCommander/Resources/bin/` i kopiowane do `PaneCommander.app/Contents/Resources/bin/`.
   * **Licencja:** LGPL-2.1-or-later — pełna treść znajduje się w [`Sources/PaneCommander/Resources/bin/UNAR-LICENSE.txt`](./Sources/PaneCommander/Resources/bin/UNAR-LICENSE.txt).
   * Tworzenie archiwów `.rar` nie jest wspierane (algorytm kompresji RAR jest własnościowy — pakowanie pod `⌥F5` używa formatu `.zip`).
 
----
-
-## Dokumentacja projektu
+### Dokumentacja projektu
 
 * Specyfikacja funkcjonalna: [`docs/spec.md`](./docs/spec.md)
 * Plan implementacji: [`docs/plan.md`](./docs/plan.md)
