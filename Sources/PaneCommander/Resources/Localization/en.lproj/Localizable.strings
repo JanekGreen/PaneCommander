@@ -11,6 +11,7 @@
 "menu.nav.switch_pane" = "Switch Pane (Tab)";
 "menu.nav.edit_path" = "Edit Path";
 "menu.nav.bookmarks" = "Bookmarks";
+"menu.nav.add_bookmark" = "Add Folder to Bookmarks";
 "menu.nav.search" = "Search...";
 "menu.nav.parent" = "Parent Folder";
 "menu.nav.open_selected" = "Open Selected Item";
@@ -96,6 +97,7 @@
 "bookmarks.badge.tab" = "Tab #%d";
 "bookmarks.feedback.missing" = "Folder does not exist: %@";
 "bookmarks.feedback.duplicate" = "Folder is already in favorites.";
+"bookmarks.feedback.inside_archive" = "Cannot add an archive interior to bookmarks.";
 
 /* Relative Time */
 "time.just_now" = "just now";
@@ -204,6 +206,7 @@
 
 /* Toasts */
 "toast.error" = "Error: %@";
+"toast.bookmark_added" = "Added to bookmarks: %@";
 "toast.select_for_operation" = "Select a file or folder first.";
 "toast.dest_inside_archive" = "Destination pane is inside an archive (read-only).";
 "toast.archive_read_only" = "%@ archive is opened in read-only mode.";

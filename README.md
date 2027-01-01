@@ -110,6 +110,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | Shortcut | Action |
 | :--- | :--- |
 | `⌘D` | Bookmarks popover (`Enter` switches to existing tab or opens in current tab; `⌘Enter` forces new tab) |
+| `⌘⇧D` | Add current folder to Bookmarks (if not already bookmarked) |
 | `⌘F` | Search palette (Spotlight / Disk Scan) |
 | `⌘.` | Toggle hidden files (`.dotfiles`) |
 | `⌘R` | Refresh active pane |
@@ -302,6 +303,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | Skrót | Działanie |
 | :--- | :--- |
 | `⌘D` | Popover Ulubionych (`Enter` przełącza istniejącą kartę lub otwiera w bieżącej; `⌘Enter` wymusza nową kartę) |
+| `⌘⇧D` | Dodaj bieżący katalog do Ulubionych (jeżeli jeszcze nie istnieje na liście) |
 | `⌘F` | Paleta wyszukiwania (Spotlight / Skanowanie dysku) |
 | `⌘.` | Przełącznik widoczności plików ukrytych (`.dotfiles`) |
 | `⌘R` | Odświeżenie aktywnego panelu |

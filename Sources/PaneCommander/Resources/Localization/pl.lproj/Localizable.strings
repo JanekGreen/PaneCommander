@@ -11,6 +11,7 @@
 "menu.nav.switch_pane" = "Przełącz panel (Tab)";
 "menu.nav.edit_path" = "Edytuj ścieżkę";
 "menu.nav.bookmarks" = "Ulubione";
+"menu.nav.add_bookmark" = "Dodaj katalog do ulubionych";
 "menu.nav.search" = "Szukaj...";
 "menu.nav.parent" = "Katalog nadrzędny";
 "menu.nav.open_selected" = "Otwórz zaznaczony element";
@@ -96,6 +97,7 @@
 "bookmarks.badge.tab" = "Karta #%d";
 "bookmarks.feedback.missing" = "Katalog nie istnieje: %@";
 "bookmarks.feedback.duplicate" = "Katalog jest już na liście ulubionych.";
+"bookmarks.feedback.inside_archive" = "Nie można dodać wnętrza archiwum do ulubionych.";
 
 /* Czas względny */
 "time.just_now" = "przed chwilą";
@@ -204,6 +206,7 @@
 
 /* Toasty */
 "toast.error" = "Błąd: %@";
+"toast.bookmark_added" = "Dodano do ulubionych: %@";
 "toast.select_for_operation" = "Wybierz plik lub folder do operacji.";
 "toast.dest_inside_archive" = "Panel docelowy jest wewnątrz archiwum (tylko odczyt).";
 "toast.archive_read_only" = "Archiwum %@ jest otwarte w trybie tylko do odczytu.";

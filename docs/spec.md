@@ -73,7 +73,7 @@ Wzorowana na wyszukiwarce kart (popover z dwiema zakładkami):
     * `⌘Enter` — wymusza otwarcie w nowej zakładce.
   * Zwijana sekcja **`Ostatnio odwiedzane`** na dole popovera.
 * **Zakładka `Organizuj`:**
-  * Dodawanie bieżącego katalogu do ulubionych.
+  * Dodawanie bieżącego katalogu do ulubionych (także bezpośrednio skrótem **`⌘⇧D`**, jeżeli nie jest jeszcze na liście).
   * Zmiana kolejności (`↑`/`↓`) oraz usuwanie pozycji (`×`).
   * Persystencja listy ulubionych (np. JSON w `Application Support` / `UserDefaults`).
 

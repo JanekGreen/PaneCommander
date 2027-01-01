@@ -1103,11 +1103,26 @@ final class AppState {
     }
 
     @discardableResult
-    func addCurrentDirectoryToBookmarks() -> Bool {
-        let currentURL = pane(activePane).activeTab.currentURL.standardizedFileURL
+    func addCurrentDirectoryToBookmarks(showToastFeedback: Bool = false) -> Bool {
+        let activeTab = pane(activePane).activeTab
+        if activeTab.isInsideArchive {
+            let message = L10n.text("bookmarks.feedback.inside_archive")
+            bookmarksFeedbackMessage = message
+            if showToastFeedback { showToast(message) }
+            return false
+        }
+        let currentURL = activeTab.currentURL.standardizedFileURL
+        guard FileSystemService.isExistingDirectory(at: currentURL) else {
+            let message = L10n.format("bookmarks.feedback.missing", BookmarkFormatting.shortPath(currentURL.path))
+            bookmarksFeedbackMessage = message
+            if showToastFeedback { showToast(message) }
+            return false
+        }
         let path = currentURL.path
         if bookmarks.contains(where: { $0.path == path }) {
-            bookmarksFeedbackMessage = L10n.text("bookmarks.feedback.duplicate")
+            let message = L10n.text("bookmarks.feedback.duplicate")
+            bookmarksFeedbackMessage = message
+            if showToastFeedback { showToast(message) }
             return false
         }
         let bookmark = Bookmark(
@@ -1117,7 +1132,15 @@ final class AppState {
         bookmarks.insert(bookmark, at: 0)
         bookmarksFeedbackMessage = nil
         persistBookmarks()
+        if showToastFeedback {
+            showToast(L10n.format("toast.bookmark_added", bookmark.label))
+        }
         return true
+    }
+
+    @discardableResult
+    func bookmarkCurrentDirectory() -> Bool {
+        addCurrentDirectoryToBookmarks(showToastFeedback: true)
     }
 
     func moveBookmark(at index: Int, offset: Int) {

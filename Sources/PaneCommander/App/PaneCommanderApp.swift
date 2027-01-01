@@ -64,6 +64,11 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut("d", modifiers: .command)
 
+                Button(L10n.text("menu.nav.add_bookmark")) {
+                    appState.bookmarkCurrentDirectory()
+                }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+
                 Button(L10n.text("menu.nav.search")) {
                     appState.openSearchPalette()
                 }

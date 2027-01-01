@@ -122,6 +122,10 @@ struct PaneView: View {
                     appState.setActivePane(side)
                     appState.toggleBookmarksPopover()
                 },
+                onAddBookmark: {
+                    appState.setActivePane(side)
+                    appState.bookmarkCurrentDirectory()
+                },
                 onCopy: {
                     appState.setActivePane(side)
                     appState.requestTransfer(kind: .copy)

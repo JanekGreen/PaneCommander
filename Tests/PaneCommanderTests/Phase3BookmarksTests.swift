@@ -218,4 +218,54 @@ struct Phase3BookmarksTests {
         #expect(persisted.bookmarks.map(\.label) == ["Two"])
         #expect(persisted.recentFolders.map(\.path) == [dir1.path, dir2.path])
     }
+
+    @MainActor
+    @Test("bookmarkCurrentDirectory (⌘⇧D) adds new folder, rejects duplicates, missing folders, and archive interiors")
+    func bookmarkCurrentDirectoryGuards() throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let dir1 = root.appendingPathComponent("Projects", isDirectory: true)
+        let missingDir = root.appendingPathComponent("Gone", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir1, withIntermediateDirectories: true)
+
+        let store = BookmarksStore(fileURL: root.appendingPathComponent("bookmarks.json"))
+        let appState = AppState(
+            leftInitialURL: dir1,
+            rightInitialURL: missingDir,
+            watcherFactory: { nil },
+            bookmarksStore: store,
+            autoLoad: false
+        )
+        appState.bookmarks = []
+
+        // Adds existing folder not yet in bookmarks and shows toast
+        #expect(appState.bookmarkCurrentDirectory() == true)
+        #expect(appState.bookmarks.map(\.label) == ["Projects"])
+        #expect(appState.toastMessage == L10n.format("toast.bookmark_added", "Projects"))
+
+        // Rejects duplicate without adding a second time and shows toast
+        appState.toastMessage = nil
+        #expect(appState.bookmarkCurrentDirectory() == false)
+        #expect(appState.bookmarks.count == 1)
+        #expect(appState.toastMessage == L10n.text("bookmarks.feedback.duplicate"))
+
+        // Rejects non-existent folder
+        appState.setActivePane(.right)
+        appState.toastMessage = nil
+        #expect(appState.bookmarkCurrentDirectory() == false)
+        #expect(appState.bookmarks.count == 1)
+        #expect(appState.toastMessage == L10n.format("bookmarks.feedback.missing", BookmarkFormatting.shortPath(missingDir.path)))
+
+        // Rejects inside archive
+        appState.setActivePane(.left)
+        appState.leftPane.activeTab.archiveLocation = ArchiveLocation(
+            archiveURL: root.appendingPathComponent("sample.zip"),
+            innerPath: "inner"
+        )
+        appState.toastMessage = nil
+        #expect(appState.bookmarkCurrentDirectory() == false)
+        #expect(appState.bookmarks.count == 1)
+        #expect(appState.toastMessage == L10n.text("bookmarks.feedback.inside_archive"))
+    }
 }

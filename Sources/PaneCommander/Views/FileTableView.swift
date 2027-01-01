@@ -32,6 +32,7 @@ struct FileTableView: NSViewRepresentable {
     let onEditPath: () -> Void
     let onCycleTab: (Bool) -> Void
     let onToggleBookmarks: () -> Void
+    let onAddBookmark: () -> Void
     let onCopy: () -> Void
     let onMove: () -> Void
     let onBeginRename: () -> Void
@@ -100,6 +101,7 @@ struct FileTableView: NSViewRepresentable {
         tableView.onEditPath = { [weak coordinator] in coordinator?.parent.onEditPath() }
         tableView.onCycleTab = { [weak coordinator] forward in coordinator?.parent.onCycleTab(forward) }
         tableView.onToggleBookmarks = { [weak coordinator] in coordinator?.parent.onToggleBookmarks() }
+        tableView.onAddBookmark = { [weak coordinator] in coordinator?.parent.onAddBookmark() }
         tableView.onCopy = { [weak coordinator] in coordinator?.parent.onCopy() }
         tableView.onMove = { [weak coordinator] in coordinator?.parent.onMove() }
         tableView.onBeginRename = { [weak coordinator] in coordinator?.parent.onBeginRename() }
@@ -550,6 +552,7 @@ final class CommanderTableView: NSTableView {
     var onEditPath: (() -> Void)?
     var onCycleTab: ((Bool) -> Void)?
     var onToggleBookmarks: (() -> Void)?
+    var onAddBookmark: (() -> Void)?
     var onCopy: (() -> Void)?
     var onMove: (() -> Void)?
     var onBeginRename: (() -> Void)?
@@ -619,6 +622,10 @@ final class CommanderTableView: NSTableView {
                 break
             }
         } else if mods == [.command, .shift] {
+            if key == "d" {
+                onAddBookmark?()
+                return true
+            }
             if key == "}" || key == "]" {
                 onCycleTab?(true)
                 return true
