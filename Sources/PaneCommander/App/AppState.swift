@@ -34,7 +34,11 @@ final class TabState: Identifiable {
     @ObservationIgnored
     private var showHiddenProvider: @MainActor () -> Bool
     @ObservationIgnored
+    private let watcher: (any DirectoryWatching)?
+    @ObservationIgnored
     private var loadTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var watcherReloadTask: Task<Void, Never>?
     @ObservationIgnored
     private var loadGeneration: UInt64 = 0
 
@@ -43,12 +47,14 @@ final class TabState: Identifiable {
         initialURL: URL,
         sortDescriptor: FileSortDescriptor = .default,
         fileSystem: any FileSystemProviding = FileSystemService(),
+        watcher: (any DirectoryWatching)? = DirectoryWatcher(),
         showHiddenProvider: @escaping @MainActor () -> Bool = { false }
     ) {
         self.id = id
         self.currentURL = initialURL.standardizedFileURL
         self.sortDescriptor = sortDescriptor
         self.fileSystem = fileSystem
+        self.watcher = watcher
         self.showHiddenProvider = showHiddenProvider
         self.visibleEntries = Self.buildInitialEntries(for: initialURL.standardizedFileURL)
     }
@@ -57,9 +63,31 @@ final class TabState: Identifiable {
         self.showHiddenProvider = provider
     }
 
+    var displayTitle: String {
+        let standardized = currentURL.standardizedFileURL.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        if standardized == home {
+            return "~"
+        }
+        if standardized == "/" {
+            return "/"
+        }
+        return currentURL.lastPathComponent
+    }
+
+    var unfilteredItemCount: Int {
+        let showHidden = showHiddenProvider()
+        return rawEntries.reduce(into: 0) { count, entry in
+            if showHidden || !entry.isHidden {
+                count += 1
+            }
+        }
+    }
+
     var markedCount: Int {
+        let showHidden = showHiddenProvider()
         var count = 0
-        for entry in visibleEntries where !entry.isParentLink {
+        for entry in rawEntries where showHidden || !entry.isHidden {
             if markedURLs.contains(entry.url.standardizedFileURL) {
                 count += 1
             }
@@ -68,8 +96,9 @@ final class TabState: Identifiable {
     }
 
     var markedTotalBytes: Int64 {
+        let showHidden = showHiddenProvider()
         var total: Int64 = 0
-        for entry in visibleEntries where !entry.isParentLink {
+        for entry in rawEntries where showHidden || !entry.isHidden {
             if markedURLs.contains(entry.url.standardizedFileURL) {
                 total += entry.size ?? 0
             }
@@ -92,6 +121,20 @@ final class TabState: Identifiable {
         return visibleEntries[cursorIndex]
     }
 
+    func startWatching() {
+        watcher?.watch(url: currentURL) { [weak self] in
+            self?.reloadFromWatcher()
+        }
+    }
+
+    func stopWatching() {
+        loadTask?.cancel()
+        loadTask = nil
+        watcherReloadTask?.cancel()
+        watcherReloadTask = nil
+        watcher?.stop()
+    }
+
     func navigate(to url: URL, selectingChildURL: URL? = nil) {
         let targetURL = url.standardizedFileURL
         if targetURL != currentURL {
@@ -100,9 +143,11 @@ final class TabState: Identifiable {
         }
         currentURL = targetURL
         loadTask?.cancel()
+        watcherReloadTask?.cancel()
         loadGeneration &+= 1
         let generation = loadGeneration
         isLoading = true
+        startWatching()
 
         loadTask = Task { [weak self] in
             await self?.performLoad(
@@ -116,10 +161,12 @@ final class TabState: Identifiable {
     func reload(preservingFocus: Bool = true) {
         let focusURL = preservingFocus ? currentEntry?.url.standardizedFileURL : nil
         loadTask?.cancel()
+        watcherReloadTask?.cancel()
         loadGeneration &+= 1
         let generation = loadGeneration
         let targetURL = currentURL
         isLoading = true
+        startWatching()
 
         loadTask = Task { [weak self] in
             await self?.performLoad(
@@ -132,14 +179,54 @@ final class TabState: Identifiable {
 
     func loadNow(selectingChildURL: URL? = nil) async {
         loadTask?.cancel()
+        watcherReloadTask?.cancel()
         loadGeneration &+= 1
         let generation = loadGeneration
         isLoading = true
+        startWatching()
         await performLoad(
             url: currentURL,
             generation: generation,
             selectingChildURL: selectingChildURL
         )
+    }
+
+    private func reloadFromWatcher() {
+        guard !isLoading else { return }
+        watcherReloadTask?.cancel()
+        let generation = loadGeneration
+        let targetURL = currentURL
+
+        watcherReloadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let listing = try await self.fileSystem.readDirectory(at: targetURL)
+                guard !Task.isCancelled, generation == self.loadGeneration, self.currentURL == targetURL else {
+                    return
+                }
+                if listing.entries == self.rawEntries
+                    && listing.volumeAvailableBytes == self.volumeAvailableBytes
+                    && self.errorMessage == nil {
+                    return
+                }
+                self.rawEntries = listing.entries
+                self.volumeAvailableBytes = listing.volumeAvailableBytes
+                self.errorMessage = nil
+                let existingURLs = Set(listing.entries.map { $0.url.standardizedFileURL })
+                self.markedURLs.formIntersection(existingURLs)
+                self.recomputeVisibleEntries(preservingCurrentFocus: true)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, generation == self.loadGeneration, self.currentURL == targetURL else {
+                    return
+                }
+                self.rawEntries = []
+                self.errorMessage = error.localizedDescription
+                self.markedURLs.removeAll()
+                self.recomputeVisibleEntries(preservingCurrentFocus: false)
+            }
+        }
     }
 
     private func performLoad(
@@ -174,10 +261,12 @@ final class TabState: Identifiable {
 
     func recomputeVisibleEntries(
         preferredFocusURL: URL? = nil,
-        preservingCurrentFocus: Bool = false
+        preservingCurrentFocus: Bool = false,
+        preferFirstMatchWhenFiltering: Bool = false
     ) {
-        let previousFocusURL: URL? = preservingCurrentFocus
-            ? currentEntry?.url.standardizedFileURL
+        let previousEntry = preservingCurrentFocus ? currentEntry : nil
+        let previousFocusURL: URL? = (previousEntry?.isParentLink == false)
+            ? previousEntry?.url.standardizedFileURL
             : nil
         let targetFocusURL = preferredFocusURL?.standardizedFileURL ?? previousFocusURL
 
@@ -205,6 +294,15 @@ final class TabState: Identifiable {
 
         if result.isEmpty {
             cursorIndex = 0
+        } else if !trimmedFilter.isEmpty && preferFirstMatchWhenFiltering {
+            if let targetFocusURL,
+               let matchedIndex = result.firstIndex(where: { !$0.isParentLink && $0.url.standardizedFileURL == targetFocusURL }) {
+                cursorIndex = matchedIndex
+            } else if let firstMatch = result.firstIndex(where: { !$0.isParentLink }) {
+                cursorIndex = firstMatch
+            } else {
+                cursorIndex = 0
+            }
         } else if let targetFocusURL,
                   let matchedIndex = result.firstIndex(where: { !$0.isParentLink && $0.url.standardizedFileURL == targetFocusURL }) {
             cursorIndex = matchedIndex
@@ -215,6 +313,40 @@ final class TabState: Identifiable {
             }
         }
     }
+
+    // MARK: - Quick Filter
+
+    func appendQuickFilter(_ text: String) {
+        guard !text.isEmpty else { return }
+        quickFilter.append(text)
+        recomputeVisibleEntries(preservingCurrentFocus: true, preferFirstMatchWhenFiltering: true)
+    }
+
+    func backspaceQuickFilter() {
+        guard !quickFilter.isEmpty else { return }
+        quickFilter.removeLast()
+        recomputeVisibleEntries(
+            preservingCurrentFocus: true,
+            preferFirstMatchWhenFiltering: !quickFilter.isEmpty
+        )
+    }
+
+    func clearQuickFilter() {
+        guard !quickFilter.isEmpty else { return }
+        quickFilter = ""
+        recomputeVisibleEntries(preservingCurrentFocus: true)
+    }
+
+    @discardableResult
+    func handleBackspace() -> Bool {
+        if !quickFilter.isEmpty {
+            backspaceQuickFilter()
+            return true
+        }
+        return navigateToParent()
+    }
+
+    // MARK: - Sorting & Marking
 
     func toggleSort(column: SortColumn) {
         sortDescriptor = sortDescriptor.togglingOrSelecting(column)
@@ -279,6 +411,10 @@ final class PaneState {
     let side: PaneSide
     var tabs: [TabState]
     var activeTabIndex: Int = 0
+    var isEditingPath: Bool = false
+    var pathDraft: String = ""
+    var pathValidationError: String?
+    var focusRequestID: UInt64 = 0
 
     init(side: PaneSide, initialTab: TabState) {
         self.side = side
@@ -287,6 +423,113 @@ final class PaneState {
 
     var activeTab: TabState {
         tabs[activeTabIndex]
+    }
+
+    func requestTableFocus() {
+        focusRequestID &+= 1
+    }
+
+    func selectTab(at index: Int) {
+        guard index >= 0, index < tabs.count else { return }
+        cancelEditingPath(focusTable: false)
+        activeTabIndex = index
+        requestTableFocus()
+    }
+
+    func selectNextTab() {
+        guard tabs.count > 1 else { return }
+        selectTab(at: (activeTabIndex + 1) % tabs.count)
+    }
+
+    func selectPreviousTab() {
+        guard tabs.count > 1 else { return }
+        selectTab(at: (activeTabIndex - 1 + tabs.count) % tabs.count)
+    }
+
+    @discardableResult
+    func addTab(
+        fileSystem: any FileSystemProviding,
+        showHiddenProvider: @escaping @MainActor () -> Bool,
+        watcherFactory: () -> (any DirectoryWatching)?,
+        autoLoad: Bool = true
+    ) -> TabState {
+        let sourceTab = activeTab
+        let newTab = TabState(
+            initialURL: sourceTab.currentURL,
+            sortDescriptor: sourceTab.sortDescriptor,
+            fileSystem: fileSystem,
+            watcher: watcherFactory(),
+            showHiddenProvider: showHiddenProvider
+        )
+        tabs.append(newTab)
+        cancelEditingPath(focusTable: false)
+        activeTabIndex = tabs.count - 1
+        if autoLoad {
+            newTab.navigate(to: sourceTab.currentURL)
+        }
+        requestTableFocus()
+        return newTab
+    }
+
+    @discardableResult
+    func closeTab(at index: Int) -> Bool {
+        guard tabs.count > 1, index >= 0, index < tabs.count else {
+            return false
+        }
+        let closingActive = index == activeTabIndex
+        tabs[index].stopWatching()
+        tabs.remove(at: index)
+        if index < activeTabIndex {
+            activeTabIndex -= 1
+        } else {
+            activeTabIndex = min(activeTabIndex, tabs.count - 1)
+        }
+        if closingActive {
+            cancelEditingPath(focusTable: false)
+        }
+        requestTableFocus()
+        return true
+    }
+
+    func beginEditingPath() {
+        pathDraft = activeTab.currentURL.path
+        pathValidationError = nil
+        isEditingPath = true
+    }
+
+    func cancelEditingPath(focusTable: Bool = true) {
+        isEditingPath = false
+        pathValidationError = nil
+        if focusTable {
+            requestTableFocus()
+        }
+    }
+
+    @discardableResult
+    func submitPathEdit(
+        _ rawInput: String,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        autoLoad: Bool = true
+    ) -> Bool {
+        switch PathResolver.resolve(rawInput, relativeTo: activeTab.currentURL, homeDirectory: homeDirectory) {
+        case .success(let url):
+            isEditingPath = false
+            pathValidationError = nil
+            if autoLoad {
+                activeTab.navigate(to: url)
+            } else {
+                activeTab.currentURL = url
+            }
+            requestTableFocus()
+            return true
+        case .failure(.empty):
+            cancelEditingPath(focusTable: true)
+            return false
+        case .failure(let error):
+            pathDraft = rawInput
+            pathValidationError = error.localizedDescription
+            return false
+        }
     }
 }
 
@@ -299,12 +542,24 @@ final class AppState {
     let leftPane: PaneState
     let rightPane: PaneState
 
+    @ObservationIgnored
+    private let fileSystem: any FileSystemProviding
+    @ObservationIgnored
+    private let watcherFactory: @MainActor () -> (any DirectoryWatching)?
+    @ObservationIgnored
+    private let autoLoadTabs: Bool
+
     init(
         leftInitialURL: URL? = nil,
         rightInitialURL: URL? = nil,
         fileSystem: any FileSystemProviding = FileSystemService(),
+        watcherFactory: @escaping @MainActor () -> (any DirectoryWatching)? = { DirectoryWatcher() },
         autoLoad: Bool = true
     ) {
+        self.fileSystem = fileSystem
+        self.watcherFactory = watcherFactory
+        self.autoLoadTabs = autoLoad
+
         let homeURL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
         let currentDirURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).standardizedFileURL
         let defaultLeft = leftInitialURL?.standardizedFileURL
@@ -316,11 +571,13 @@ final class AppState {
 
         let leftTab = TabState(
             initialURL: defaultLeft,
-            fileSystem: fileSystem
+            fileSystem: fileSystem,
+            watcher: watcherFactory()
         )
         let rightTab = TabState(
             initialURL: defaultRight,
-            fileSystem: fileSystem
+            fileSystem: fileSystem,
+            watcher: watcherFactory()
         )
 
         self.leftPane = PaneState(side: .left, initialTab: leftTab)
@@ -338,6 +595,12 @@ final class AppState {
         }
     }
 
+    private func showHiddenProvider() -> @MainActor () -> Bool {
+        { [weak self] in
+            self?.showHidden ?? false
+        }
+    }
+
     func pane(_ side: PaneSide) -> PaneState {
         switch side {
         case .left: return leftPane
@@ -346,7 +609,12 @@ final class AppState {
     }
 
     func switchActivePane() {
+        let current = pane(activePane)
+        if current.isEditingPath {
+            current.cancelEditingPath(focusTable: false)
+        }
         activePane = activePane.opposite
+        pane(activePane).requestTableFocus()
     }
 
     func setActivePane(_ side: PaneSide) {
@@ -354,6 +622,73 @@ final class AppState {
             activePane = side
         }
     }
+
+    // MARK: - Tabs
+
+    @discardableResult
+    func addTab(in side: PaneSide) -> TabState {
+        setActivePane(side)
+        return pane(side).addTab(
+            fileSystem: fileSystem,
+            showHiddenProvider: showHiddenProvider(),
+            watcherFactory: watcherFactory,
+            autoLoad: autoLoadTabs
+        )
+    }
+
+    @discardableResult
+    func addTabInActivePane() -> TabState {
+        addTab(in: activePane)
+    }
+
+    @discardableResult
+    func closeTab(in side: PaneSide, at index: Int) -> Bool {
+        setActivePane(side)
+        return pane(side).closeTab(at: index)
+    }
+
+    @discardableResult
+    func closeActiveTab() -> Bool {
+        let targetPane = pane(activePane)
+        return targetPane.closeTab(at: targetPane.activeTabIndex)
+    }
+
+    func selectTab(in side: PaneSide, at index: Int) {
+        setActivePane(side)
+        pane(side).selectTab(at: index)
+    }
+
+    func cycleTabInActivePane(forward: Bool) {
+        let targetPane = pane(activePane)
+        if forward {
+            targetPane.selectNextTab()
+        } else {
+            targetPane.selectPreviousTab()
+        }
+    }
+
+    // MARK: - Path Editing
+
+    func beginEditingPath(in side: PaneSide) {
+        setActivePane(side)
+        pane(side).beginEditingPath()
+    }
+
+    func beginEditingPathInActivePane() {
+        pane(activePane).beginEditingPath()
+    }
+
+    func cancelEditingPath(in side: PaneSide) {
+        pane(side).cancelEditingPath(focusTable: activePane == side)
+    }
+
+    @discardableResult
+    func submitPathEdit(in side: PaneSide, rawInput: String) -> Bool {
+        setActivePane(side)
+        return pane(side).submitPathEdit(rawInput, autoLoad: autoLoadTabs)
+    }
+
+    // MARK: - View & Navigation
 
     func toggleShowHidden() {
         showHidden.toggle()
@@ -370,10 +705,7 @@ final class AppState {
     }
 
     func handleBackspaceInActivePane() {
-        let tab = pane(activePane).activeTab
-        if tab.quickFilter.isEmpty {
-            tab.navigateToParent()
-        }
+        pane(activePane).activeTab.handleBackspace()
     }
 
     func activateCurrentItem(in side: PaneSide) {

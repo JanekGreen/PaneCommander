@@ -23,8 +23,13 @@ struct PaneView: View {
                 .fill(isActive ? Color.accentColor : Color.clear)
                 .frame(height: 2)
 
-            // Compact path bar (will expand into editable BreadcrumbsBar in Phase 2)
-            pathBar
+            // Tab bar (multiple tabs per pane)
+            TabBarView(appState: appState, side: side)
+
+            Divider()
+
+            // Clickable / editable breadcrumbs bar
+            BreadcrumbsBar(appState: appState, side: side)
 
             Divider()
 
@@ -51,11 +56,14 @@ struct PaneView: View {
             // Virtualized 120 Hz AppKit NSTableView
             FileTableView(
                 side: side,
+                tabID: tab.id,
                 entries: tab.visibleEntries,
                 markedURLs: tab.markedURLs,
                 cursorIndex: tab.cursorIndex,
                 sortDescriptor: tab.sortDescriptor,
                 isActive: isActive,
+                isEditingPath: pane.isEditingPath,
+                focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex
                 },
@@ -68,6 +76,9 @@ struct PaneView: View {
                 onNavigateParent: {
                     tab.navigateToParent()
                 },
+                onBackspace: {
+                    tab.handleBackspace()
+                },
                 onToggleMark: {
                     tab.toggleMarkAtCursorAndAdvance()
                 },
@@ -79,9 +90,37 @@ struct PaneView: View {
                 },
                 onBecomeActive: {
                     appState.setActivePane(side)
+                },
+                onQuickFilterAppend: { text in
+                    tab.appendQuickFilter(text)
+                },
+                onQuickFilterClear: {
+                    tab.clearQuickFilter()
+                },
+                onNewTab: {
+                    appState.addTab(in: side)
+                },
+                onCloseTab: {
+                    appState.closeTab(in: side, at: pane.activeTabIndex)
+                },
+                onEditPath: {
+                    appState.beginEditingPath(in: side)
+                },
+                onCycleTab: { forward in
+                    appState.setActivePane(side)
+                    if forward {
+                        pane.selectNextTab()
+                    } else {
+                        pane.selectPreviousTab()
+                    }
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // Quick Filter bar (appears automatically when typing in the active list)
+            if !tab.quickFilter.isEmpty {
+                quickFilterBar
+            }
 
             Divider()
 
@@ -92,37 +131,57 @@ struct PaneView: View {
         .contentShape(Rectangle())
     }
 
-    private var pathBar: some View {
-        HStack(spacing: 6) {
-            Button {
-                appState.setActivePane(side)
-                tab.navigateToParent()
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 11, weight: .medium))
+    private var quickFilterBar: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Color.accentColor)
+                .frame(height: 1.5)
+
+            HStack(spacing: 8) {
+                Text("Filtr:")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+
+                Text(tab.quickFilter)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+
+                Spacer(minLength: 8)
+
+                if tab.totalItemCount == 0 {
+                    Text("Brak dopasowań")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(tab.totalItemCount) / \(tab.unfilteredItemCount)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    appState.setActivePane(side)
+                    tab.clearQuickFilter()
+                    pane.requestTableFocus()
+                } label: {
+                    Text("Esc")
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Color.secondary.opacity(0.16))
+                        )
+                }
+                .buttonStyle(.plain)
+                .help("Wyczyść filtr (Esc)")
             }
-            .buttonStyle(.borderless)
-            .disabled(FileSystemService.parentURL(of: tab.currentURL) == nil)
-            .help("Katalog nadrzędny (Backspace)")
-
-            Text(displayPath(for: tab.currentURL))
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(isActive ? .primary : .secondary)
-                .lineLimit(1)
-                .truncationMode(.head)
-
-            Spacer(minLength: 8)
-
-            if tab.isLoading {
-                ProgressView()
-                    .controlSize(.mini)
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(isActive ? 1.0 : 0.7))
-        .onTapGesture {
-            appState.setActivePane(side)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color(nsColor: .controlBackgroundColor))
         }
     }
 
@@ -136,8 +195,13 @@ struct PaneView: View {
                     .foregroundStyle(.tertiary)
             }
 
-            Text("\(tab.totalItemCount) elem.")
-                .foregroundStyle(.secondary)
+            if tab.quickFilter.isEmpty {
+                Text("\(tab.totalItemCount) elem.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("\(tab.totalItemCount) / \(tab.unfilteredItemCount) elem.")
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer()
 
@@ -149,17 +213,5 @@ struct PaneView: View {
         .padding(.horizontal, 10)
         .frame(height: 24)
         .background(Color(nsColor: .controlBackgroundColor).opacity(isActive ? 1.0 : 0.7))
-    }
-
-    private func displayPath(for url: URL) -> String {
-        let path = url.standardizedFileURL.path
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        if path == home {
-            return "~"
-        }
-        if path.hasPrefix(home + "/") {
-            return "~" + path.dropFirst(home.count)
-        }
-        return path
     }
 }

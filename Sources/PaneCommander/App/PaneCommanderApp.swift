@@ -6,10 +6,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate()
+
+        DispatchQueue.main.async {
+            Self.rebindCloseWindowShortcut()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// Rebinds system "Close Window" (`⌘W`) to `⌘⇧W` so `⌘W` reliably closes the active tab.
+    private static func rebindCloseWindowShortcut() {
+        guard let mainMenu = NSApp.mainMenu else { return }
+        for item in mainMenu.items {
+            guard let submenu = item.submenu else { continue }
+            for subItem in submenu.items {
+                if subItem.action == #selector(NSWindow.performClose(_:)),
+                   subItem.keyEquivalent.lowercased() == "w",
+                   subItem.keyEquivalentModifierMask.intersection([.command, .option, .control, .shift]) == .command {
+                    subItem.keyEquivalentModifierMask = [.command, .shift]
+                }
+            }
+        }
     }
 }
 
@@ -31,6 +50,11 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut(.tab, modifiers: [])
 
+                Button("Edytuj ścieżkę") {
+                    appState.beginEditingPathInActivePane()
+                }
+                .keyboardShortcut("l", modifiers: .command)
+
                 Button("Katalog nadrzędny") {
                     appState.handleBackspaceInActivePane()
                 }
@@ -40,6 +64,29 @@ struct PaneCommanderApp: App {
                     appState.activateCurrentItem(in: appState.activePane)
                 }
                 .keyboardShortcut(.downArrow, modifiers: .command)
+
+                Divider()
+
+                Button("Nowa karta") {
+                    appState.addTabInActivePane()
+                }
+                .keyboardShortcut("t", modifiers: .command)
+
+                Button("Zamknij kartę") {
+                    appState.closeActiveTab()
+                }
+                .keyboardShortcut("w", modifiers: .command)
+                .disabled(appState.pane(appState.activePane).tabs.count <= 1)
+
+                Button("Następna karta") {
+                    appState.cycleTabInActivePane(forward: true)
+                }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+
+                Button("Poprzednia karta") {
+                    appState.cycleTabInActivePane(forward: false)
+                }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
             }
 
             CommandMenu("Widok") {

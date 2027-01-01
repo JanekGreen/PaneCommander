@@ -3,20 +3,30 @@ import SwiftUI
 
 struct FileTableView: NSViewRepresentable {
     let side: PaneSide
+    let tabID: UUID
     let entries: [FileEntry]
     let markedURLs: Set<URL>
     let cursorIndex: Int
     let sortDescriptor: FileSortDescriptor
     let isActive: Bool
+    let isEditingPath: Bool
+    let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
     let onSortChange: (FileSortDescriptor) -> Void
     let onActivateRow: () -> Void
     let onNavigateParent: () -> Void
+    let onBackspace: () -> Void
     let onToggleMark: () -> Void
     let onSwitchPane: () -> Void
     let onToggleHidden: () -> Void
     let onBecomeActive: () -> Void
+    let onQuickFilterAppend: (String) -> Void
+    let onQuickFilterClear: () -> Void
+    let onNewTab: () -> Void
+    let onCloseTab: () -> Void
+    let onEditPath: () -> Void
+    let onCycleTab: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -56,13 +66,21 @@ struct FileTableView: NSViewRepresentable {
         tableView.doubleAction = #selector(Coordinator.handleDoubleClick(_:))
 
         let coordinator = context.coordinator
-        tableView.shouldFocusOnAttach = isActive
+        tableView.isPaneActive = isActive
+        tableView.shouldFocusOnAttach = isActive && !isEditingPath
         tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
         tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
         tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
+        tableView.onBackspace = { [weak coordinator] in coordinator?.parent.onBackspace() }
         tableView.onToggleMark = { [weak coordinator] in coordinator?.parent.onToggleMark() }
         tableView.onToggleHidden = { [weak coordinator] in coordinator?.parent.onToggleHidden() }
         tableView.onBecomeActive = { [weak coordinator] in coordinator?.parent.onBecomeActive() }
+        tableView.onQuickFilterAppend = { [weak coordinator] text in coordinator?.parent.onQuickFilterAppend(text) }
+        tableView.onQuickFilterClear = { [weak coordinator] in coordinator?.parent.onQuickFilterClear() }
+        tableView.onNewTab = { [weak coordinator] in coordinator?.parent.onNewTab() }
+        tableView.onCloseTab = { [weak coordinator] in coordinator?.parent.onCloseTab() }
+        tableView.onEditPath = { [weak coordinator] in coordinator?.parent.onEditPath() }
+        tableView.onCycleTab = { [weak coordinator] forward in coordinator?.parent.onCycleTab(forward) }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -103,10 +121,13 @@ struct FileTableView: NSViewRepresentable {
         var parent: FileTableView
         weak var tableView: CommanderTableView?
 
+        private var lastTabID: UUID?
         private var lastEntries: [FileEntry] = []
         private var lastMarkedURLs: Set<URL> = []
         private var lastSortDescriptor: FileSortDescriptor?
         private var lastIsActive: Bool?
+        private var lastIsEditingPath: Bool = false
+        private var lastFocusRequestID: UInt64 = 0
         private var lastCursorIndex: Int = -1
         private var isProgrammaticUpdate = false
         nonisolated(unsafe) private var windowObservers: [NSObjectProtocol] = []
@@ -157,13 +178,21 @@ struct FileTableView: NSViewRepresentable {
         func sync(with state: FileTableView, forceReload: Bool) {
             guard let tableView else { return }
             attachWindowObserversIfNeeded(for: tableView.window)
-            tableView.shouldFocusOnAttach = state.isActive
+            tableView.isPaneActive = state.isActive
+            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath
 
             isProgrammaticUpdate = true
             defer { isProgrammaticUpdate = false }
 
+            let tabChanged = lastTabID != state.tabID
+            if tabChanged {
+                lastTabID = state.tabID
+            }
+
+            let effectiveForceReload = forceReload || tabChanged
+
             let sortChanged = lastSortDescriptor != state.sortDescriptor
-            if forceReload || sortChanged {
+            if effectiveForceReload || sortChanged {
                 let nsSort = NSSortDescriptor(
                     key: state.sortDescriptor.column.rawValue,
                     ascending: state.sortDescriptor.direction == .ascending
@@ -172,9 +201,14 @@ struct FileTableView: NSViewRepresentable {
                 lastSortDescriptor = state.sortDescriptor
             }
 
-            let entriesChanged = forceReload || lastEntries != state.entries
+            let entriesChanged = effectiveForceReload || lastEntries != state.entries
             let marksChanged = lastMarkedURLs != state.markedURLs
             let activeChanged = lastIsActive != state.isActive
+            let wasEditingPath = lastIsEditingPath && !state.isEditingPath
+            let focusRequestChanged = lastFocusRequestID != state.focusRequestID
+
+            lastIsEditingPath = state.isEditingPath
+            lastFocusRequestID = state.focusRequestID
 
             if entriesChanged {
                 lastEntries = state.entries
@@ -208,8 +242,16 @@ struct FileTableView: NSViewRepresentable {
                     ? .textBackgroundColor
                     : .underPageBackgroundColor
                 refreshVisibleRowStyles()
-                if state.isActive, let window = tableView.window, window.firstResponder !== tableView {
-                    window.makeFirstResponder(tableView)
+            }
+
+            if state.isActive && !state.isEditingPath && (activeChanged || wasEditingPath || focusRequestChanged) {
+                if let window = tableView.window, window.firstResponder !== tableView {
+                    DispatchQueue.main.async { [weak self, weak tableView, weak window] in
+                        guard let self, let tableView, let window else { return }
+                        if self.parent.isActive, !self.parent.isEditingPath, window.firstResponder !== tableView {
+                            window.makeFirstResponder(tableView)
+                        }
+                    }
                 }
             }
 
@@ -386,15 +428,23 @@ struct FileTableView: NSViewRepresentable {
 // MARK: - Custom NSTableView
 
 final class CommanderTableView: NSTableView {
+    var isPaneActive = false
     var shouldFocusOnAttach = false
     private var didAttemptInitialFocus = false
 
     var onSwitchPane: (() -> Void)?
     var onActivateRow: (() -> Void)?
     var onNavigateParent: (() -> Void)?
+    var onBackspace: (() -> Void)?
     var onToggleMark: (() -> Void)?
     var onToggleHidden: (() -> Void)?
     var onBecomeActive: (() -> Void)?
+    var onQuickFilterAppend: ((String) -> Void)?
+    var onQuickFilterClear: (() -> Void)?
+    var onNewTab: (() -> Void)?
+    var onCloseTab: (() -> Void)?
+    var onEditPath: (() -> Void)?
+    var onCycleTab: ((Bool) -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -422,11 +472,41 @@ final class CommanderTableView: NSTableView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if mods == .command && event.charactersIgnoringModifiers == "." {
-            onToggleHidden?()
-            return true
+        guard isPaneActive else {
+            return false
         }
+
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+
+        if mods == .command {
+            switch key {
+            case ".":
+                onToggleHidden?()
+                return true
+            case "t":
+                onNewTab?()
+                return true
+            case "w":
+                onCloseTab?()
+                return true
+            case "l":
+                onEditPath?()
+                return true
+            default:
+                break
+            }
+        } else if mods == [.command, .shift] {
+            if key == "}" || key == "]" {
+                onCycleTab?(true)
+                return true
+            }
+            if key == "{" || key == "[" {
+                onCycleTab?(false)
+                return true
+            }
+        }
+
         return super.performKeyEquivalent(with: event)
     }
 
@@ -435,6 +515,14 @@ final class CommanderTableView: NSTableView {
 
         switch event.keyCode {
         case 48: // Tab
+            if mods == .control {
+                onCycleTab?(true)
+                return
+            }
+            if mods == [.control, .shift] {
+                onCycleTab?(false)
+                return
+            }
             if mods.isEmpty || mods == .shift {
                 onSwitchPane?()
                 return
@@ -449,14 +537,23 @@ final class CommanderTableView: NSTableView {
                 onActivateRow?()
                 return
             }
-        case 51: // Backspace / Delete
-            if mods.isEmpty {
-                onNavigateParent?()
-                return
-            }
+            super.keyDown(with: event)
+            return
         case 126: // Up Arrow
             if mods == .command {
                 onNavigateParent?()
+                return
+            }
+            super.keyDown(with: event)
+            return
+        case 51: // Backspace / Delete
+            if mods.isEmpty {
+                onBackspace?()
+                return
+            }
+        case 53: // Escape
+            if mods.isEmpty {
+                onQuickFilterClear?()
                 return
             }
         case 49: // Space
@@ -477,11 +574,30 @@ final class CommanderTableView: NSTableView {
                 scrollRowToVisible(last)
                 return
             }
+        case 116, 117, 121, 123, 124: // PageUp, ForwardDelete, PageDown, Left, Right
+            super.keyDown(with: event)
+            return
         default:
             break
         }
 
+        if mods.isEmpty || mods == .shift,
+           let characters = event.characters,
+           Self.isPrintableQuickFilterInput(characters) {
+            onQuickFilterAppend?(characters)
+            return
+        }
+
         super.keyDown(with: event)
+    }
+
+    private static func isPrintableQuickFilterInput(_ string: String) -> Bool {
+        guard !string.isEmpty else { return false }
+        return string.unicodeScalars.allSatisfy { scalar in
+            scalar.value >= 0x20
+                && scalar.value != 0x7F
+                && !(0xF700...0xF8FF).contains(scalar.value)
+        }
     }
 }
 
