@@ -76,7 +76,7 @@
 "fn.delete" = "Usuń";
 "fn.delete_permanently" = "Usuń trwale";
 "fn.unpack" = "Rozpakuj";
-"fn.unpack.help" = "Rozpakuj archiwum ZIP/RAR (⌥F9)";
+"fn.unpack.help" = "Rozpakuj archiwum (⌥F9)";
 "fn.terminal" = "Terminal";
 "fn.terminal.help" = "Otwórz w Terminalu (F12)";
 
@@ -227,8 +227,8 @@
 "toast.select_to_pack" = "Wybierz pliki lub foldery do spakowania.";
 "toast.archive_name_empty" = "Nazwa archiwum nie może być pusta.";
 "toast.unpack_use_f5" = "Użyj F5, aby wypakować zaznaczone pliki z wnętrza archiwum.";
-"toast.select_archive_to_unpack" = "Wybierz archiwum .zip lub .rar do rozpakowania.";
-"toast.not_supported_archive" = "Plik „%@” nie jest archiwum .zip ani .rar.";
+"toast.select_archive_to_unpack" = "Wybierz archiwum (.zip, .rar, .7z, .tar.gz) do rozpakowania.";
+"toast.not_supported_archive" = "Plik „%@” nie jest obsługiwanym archiwum (.zip, .rar, .7z, .tar.gz).";
 "toast.select_to_preview" = "Wybierz plik lub folder do podglądu.";
 "toast.archive_file_read_only" = "Plik wewnątrz archiwum %@ (tylko odczyt). Użyj F5, aby wypakować.";
 
@@ -250,12 +250,12 @@
 "error.archive.process_failed" = "Błąd %@: %@";
 "error.archive.unsafe_path" = "Niebezpieczna ścieżka wewnątrz archiwum: %@";
 "error.archive.empty_selection" = "Brak wybranych elementów do spakowania.";
-"error.archive.unsupported" = "Plik „%@” nie jest obsługiwanym archiwum (.zip, .rar).";
+"error.archive.unsupported" = "Plik „%@” nie jest obsługiwanym archiwum (.zip, .rar, .7z, .tar.gz).";
 "error.archive.password_protected" = "Archiwum „%@” jest zabezpieczone hasłem (obecnie nieobsługiwane).";
 "error.archive.too_small" = "Plik jest za mały.";
 "error.archive.no_eocd" = "Nie znaleziono nagłówka EOCD.";
 "error.archive.corrupt_cd" = "Uszkodzony offset Central Directory.";
-"error.archive.lsar_parse" = "Nie udało się odczytać listy plików RAR (lsar).";
+"error.archive.lsar_parse" = "Nie udało się odczytać listy plików archiwum (lsar).";
 "error.archive.missing_dest" = "Brak ścieżki docelowej archiwum.";
 "error.archive.missing_paths" = "Brak ścieżki archiwum lub katalogu docelowego.";
 "error.archive.missing_entries" = "Brak danych wpisów do wypakowania.";

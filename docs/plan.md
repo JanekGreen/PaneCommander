@@ -35,7 +35,7 @@ Sources/PaneCommander/
 ├── Services/
 │   ├── FileSystemService.swift   # Odczyt katalogów + resourceKeys + FSEvents watcher
 │   ├── FileOperationQueue.swift  # Actor: kopiowanie/przenoszenie z postępem, konflikty, Kosz
-│   ├── ArchiveService.swift      # Przeglądanie, rozpakowywanie (.zip/.rar: unar/lsar + bsdtar) i pakowanie .zip
+│   ├── ArchiveService.swift      # Przeglądanie i rozpakowywanie (.zip/.rar/.7z/.tar.gz) oraz pakowanie .zip
 │   ├── SpotlightSearchService.swift # NSMetadataQuery + fallback FileManager.enumerator
 │   ├── QuickLookController.swift # Integracja z QLPreviewPanel
 │   └── TerminalLauncher.swift    # Otwieranie bieżącego katalogu w Terminal.app (F12)
@@ -111,16 +111,17 @@ Sources/PaneCommander/
   * Wybór wyniku zamyka paletę, przechodzi do katalogu i ustawia kursor na znalezionym pliku.
 * **Kryterium ukończenia:** `F3`, `F12` i oba tryby `⌘F` działają płynnie i bez blokowania głównego wątku.
 
-### Faza 6: Obsługa archiwów `.zip` i `.rar`
+### Faza 6: Obsługa archiwów `.zip`, `.rar`, `.7z` i `.tar.gz`
 * `ArchiveService`:
   * `.zip`: czysto-swiftowy parser Central Directory (ZIP/ZIP64 + UTF-8) oraz systemowe `zip` / `ditto` / `unzip`.
-  * `.rar`: zbundlowane narzędzia `unar` / `lsar` (LGPL-2.1, zasoby `Sources/PaneCommander/Resources/bin/`) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`).
-* Wirtualna nawigacja wewnątrz `.zip` i `.rar` (wejście `Enter` jak do folderu, badge `ZIP` / `RAR` w breadcrumbs, wyjście przez `..` / `Backspace`).
+  * `.rar` i `.7z`: zbundlowane narzędzia `unar` / `lsar` (LGPL-2.1, zasoby `Sources/PaneCommander/Resources/bin/`) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`).
+  * `.tar.gz` / `.tgz`: systemowy `/usr/bin/bsdtar` (`libarchive`) z filtrowaniem AppleDouble i normalizacją prefiksu `./`.
+* Wirtualna nawigacja wewnątrz `.zip`, `.rar`, `.7z` i `.tar.gz` (wejście `Enter` jak do folderu, badge `ZIP` / `RAR` / `7Z` / `TAR.GZ` w breadcrumbs, wyjście przez `..` / `Backspace`).
 * Skróty klawiszowe i operacje archiwów (realizowane asynchronicznie przez `FileOperationQueue` + pozycje w menu `Operacje`):
   * **`⌥F5`** — pakowanie zaznaczonych plików/folderów (lub elementu pod kursorem) do nowego archiwum `.zip` (sheet nazwy archiwum, domyślnie do przeciwnego panelu).
-  * **`⌥F9`** — rozpakowywanie całego zaznaczonego archiwum `.zip` / `.rar` (lub archiwum pod kursorem) do przeciwnego panelu (z opcją rozpakowania do podfolderu o nazwie archiwum).
-  * **`F5`** — kopiowanie/rozpakowywanie wybranych plików z wnętrza otwartego archiwum `.zip` / `.rar` do przeciwnego panelu.
-* **Kryterium ukończenia:** Przeglądanie i rozpakowywanie (`.zip`, `.rar` przez `⌥F9` / `F5`) oraz tworzenie archiwów `.zip` (`⌥F5`) działa bez opuszczania eksploratora.
+  * **`⌥F9`** — rozpakowywanie całego zaznaczonego archiwum `.zip` / `.rar` / `.7z` / `.tar.gz` (lub archiwum pod kursorem) do przeciwnego panelu (z opcją rozpakowania do podfolderu o nazwie archiwum).
+  * **`F5`** — kopiowanie/rozpakowywanie wybranych plików z wnętrza otwartego archiwum do przeciwnego panelu.
+* **Kryterium ukończenia:** Przeglądanie i rozpakowywanie (`.zip`, `.rar`, `.7z`, `.tar.gz` przez `⌥F9` / `F5`) oraz tworzenie archiwów `.zip` (`⌥F5`) działa bez opuszczania eksploratora.
 
 ### Faza 7: Szlify, wydajność i pakowanie `.app`
 * Audyt wydajności na katalogu z >5 000 plików (płynne przewijanie, O(1) wersjonowanie `visibleEntriesVersion` i cache liczników paska statusu, brak blokad UI).

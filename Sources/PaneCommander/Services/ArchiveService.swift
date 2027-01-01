@@ -7,7 +7,7 @@ struct ArchiveEntry: Sendable, Equatable, Hashable {
     let modifiedAt: Date?
 }
 
-enum RarBackend: Sendable {
+enum ArchiveBackend: Sendable {
     case automatic
     case unar
     case bsdtar
@@ -84,7 +84,7 @@ enum ArchiveService {
 
     static func listAllEntries(
         in archiveURL: URL,
-        rarBackend: RarBackend = .automatic
+        backend: ArchiveBackend = .automatic
     ) throws -> [ArchiveEntry] {
         let standardized = archiveURL.standardizedFileURL
         guard let format = ArchiveFormat.detect(for: standardized) else {
@@ -94,17 +94,17 @@ enum ArchiveService {
         switch format {
         case .zip:
             return try listAllZipEntries(in: standardized)
-        case .rar:
-            return try listAllRarEntries(in: standardized, rarBackend: rarBackend).map(\.entry)
+        case .rar, .sevenZip, .tarGz:
+            return try listAllExternalEntries(in: standardized, format: format, backend: backend).map(\.entry)
         }
     }
 
     static func listDirectory(
         in archiveURL: URL,
         innerPath: String,
-        rarBackend: RarBackend = .automatic
+        backend: ArchiveBackend = .automatic
     ) throws -> [FileEntry] {
-        let allEntries = try listAllEntries(in: archiveURL, rarBackend: rarBackend)
+        let allEntries = try listAllEntries(in: archiveURL, backend: backend)
         let normalizedPrefix = ArchiveLocation.normalize(innerPath)
         let prefixWithSlash = normalizedPrefix.isEmpty ? "" : "\(normalizedPrefix)/"
 
@@ -154,33 +154,45 @@ enum ArchiveService {
         return Array(resultByName.values)
     }
 
-    // MARK: - RAR Metadata Helpers (lsar JSON & bsdtar fallback)
+    // MARK: - External Archive Metadata Helpers (lsar JSON & bsdtar)
 
-    private struct RarEntryRecord: Sendable {
+    private struct ExternalEntryRecord: Sendable {
         let entry: ArchiveEntry
         let rawPath: String
         let index: Int?
         let isEncrypted: Bool
     }
 
-    private static func listAllRarEntries(
+    private static func shouldPreferUnar(for format: ArchiveFormat, backend: ArchiveBackend) -> Bool {
+        switch backend {
+        case .bsdtar:
+            return false
+        case .unar:
+            return true
+        case .automatic:
+            return format == .rar || format == .sevenZip
+        }
+    }
+
+    private static func listAllExternalEntries(
         in archiveURL: URL,
-        rarBackend: RarBackend
-    ) throws -> [RarEntryRecord] {
+        format: ArchiveFormat,
+        backend: ArchiveBackend
+    ) throws -> [ExternalEntryRecord] {
         guard FileManager.default.fileExists(atPath: archiveURL.path) else {
             throw ArchiveError.unreadableArchive(archiveURL.lastPathComponent)
         }
 
-        if rarBackend != .bsdtar, let lsarURL = resolveTool(named: "lsar") {
-            return try listRarEntriesWithLsar(lsarURL: lsarURL, archiveURL: archiveURL)
+        if shouldPreferUnar(for: format, backend: backend), let lsarURL = resolveTool(named: "lsar") {
+            return try listEntriesWithLsar(lsarURL: lsarURL, archiveURL: archiveURL)
         }
-        return try listRarEntriesWithBsdtar(archiveURL: archiveURL)
+        return try listEntriesWithBsdtar(archiveURL: archiveURL)
     }
 
-    private static func listRarEntriesWithLsar(
+    private static func listEntriesWithLsar(
         lsarURL: URL,
         archiveURL: URL
-    ) throws -> [RarEntryRecord] {
+    ) throws -> [ExternalEntryRecord] {
         let result = try runProcessSync(
             executableURL: lsarURL,
             arguments: ["-json", "-jss", archiveURL.path],
@@ -204,10 +216,13 @@ enum ArchiveService {
             throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.lsar_parse"))
         }
 
-        var records: [RarEntryRecord] = []
+        var records: [ExternalEntryRecord] = []
         records.reserveCapacity(contents.count)
 
         for item in contents {
+            if parseJSONBool(item["XADIsResourceFork"]) {
+                continue
+            }
             guard let rawName = item["XADFileName"] as? String else { continue }
             let slashNormalizedRaw = rawName.replacingOccurrences(of: "\\", with: "/")
             let isDirFlag = parseJSONBool(item["XADIsDirectory"])
@@ -225,7 +240,7 @@ enum ArchiveService {
             let isEncrypted = parseJSONBool(item["XADIsEncrypted"])
 
             records.append(
-                RarEntryRecord(
+                ExternalEntryRecord(
                     entry: ArchiveEntry(
                         path: normalized,
                         isDirectory: isDirectory,
@@ -242,7 +257,7 @@ enum ArchiveService {
         return records
     }
 
-    private static func listRarEntriesWithBsdtar(archiveURL: URL) throws -> [RarEntryRecord] {
+    private static func listEntriesWithBsdtar(archiveURL: URL) throws -> [ExternalEntryRecord] {
         let result = try runProcessSync(
             executableURL: bsdtarToolURL,
             arguments: ["-tvf", archiveURL.path],
@@ -259,7 +274,7 @@ enum ArchiveService {
 
         let outputText = decodeUTF8OrLatin1(result.stdout)
         let lines = outputText.split(whereSeparator: \.isNewline)
-        var records: [RarEntryRecord] = []
+        var records: [ExternalEntryRecord] = []
         records.reserveCapacity(lines.count)
 
         for line in lines {
@@ -271,7 +286,7 @@ enum ArchiveService {
         return records
     }
 
-    private static func parseBsdtarVerboseLine(_ line: String) -> RarEntryRecord? {
+    private static func parseBsdtarVerboseLine(_ line: String) -> ExternalEntryRecord? {
         // Format examples:
         // drwxr-xr-x  0 0      0           0 Jan  1 18:35 Podkatalog/
         // -rw-r--r--  0 0      0          14 Jan  1  2027 zażółć.txt
@@ -289,7 +304,10 @@ enum ArchiveService {
         let mode = String(line[modeRange])
         let size = Int64(line[sizeRange]) ?? 0
         let dateStr = String(line[dateRange])
-        let rawPath = String(line[pathRange])
+        var rawPath = String(line[pathRange])
+        if mode.hasPrefix("l"), let arrowRange = rawPath.range(of: " -> ") {
+            rawPath = String(rawPath[..<arrowRange.lowerBound])
+        }
         let slashNormalizedRaw = rawPath.replacingOccurrences(of: "\\", with: "/")
         let isDirectory = mode.hasPrefix("d") || slashNormalizedRaw.hasSuffix("/")
         let normalized = ArchiveLocation.normalize(slashNormalizedRaw).precomposedStringWithCanonicalMapping
@@ -301,7 +319,7 @@ enum ArchiveService {
 
         let modDate = parseBsdtarDate(dateStr)
 
-        return RarEntryRecord(
+        return ExternalEntryRecord(
             entry: ArchiveEntry(
                 path: normalized,
                 isDirectory: isDirectory,
@@ -500,7 +518,7 @@ enum ArchiveService {
     static func extractArchive(
         _ archiveURL: URL,
         to destinationDirectory: URL,
-        rarBackend: RarBackend = .automatic
+        backend: ArchiveBackend = .automatic
     ) async throws {
         let fm = FileManager.default
         let standardizedArchive = archiveURL.standardizedFileURL
@@ -523,10 +541,10 @@ enum ArchiveService {
                 toolName: "ditto"
             )
 
-        case .rar:
-            if rarBackend != .bsdtar, let unarURL = resolveTool(named: "unar") {
+        case .rar, .sevenZip, .tarGz:
+            if shouldPreferUnar(for: format, backend: backend), let unarURL = resolveTool(named: "unar") {
                 if let lsarURL = resolveTool(named: "lsar") {
-                    let records = try listRarEntriesWithLsar(lsarURL: lsarURL, archiveURL: standardizedArchive)
+                    let records = try listEntriesWithLsar(lsarURL: lsarURL, archiveURL: standardizedArchive)
                     if records.contains(where: \.isEncrypted) {
                         throw ArchiveError.passwordProtectedArchive(standardizedArchive.lastPathComponent)
                     }
@@ -568,7 +586,7 @@ enum ArchiveService {
         from archiveURL: URL,
         to destinationDirectory: URL,
         conflictResolution: NameConflictResolution,
-        rarBackend: RarBackend = .automatic
+        backend: ArchiveBackend = .automatic
     ) async throws {
         let fm = FileManager.default
         let standardizedArchive = archiveURL.standardizedFileURL
@@ -636,13 +654,13 @@ enum ArchiveService {
                 )
             }
 
-        case .rar:
-            let useUnar = rarBackend != .bsdtar
+        case .rar, .sevenZip, .tarGz:
+            let useUnar = shouldPreferUnar(for: format, backend: backend)
                 && resolveTool(named: "unar") != nil
                 && resolveTool(named: "lsar") != nil
 
             if useUnar, let unarURL = resolveTool(named: "unar"), let lsarURL = resolveTool(named: "lsar") {
-                let allRecords = try listRarEntriesWithLsar(lsarURL: lsarURL, archiveURL: standardizedArchive)
+                let allRecords = try listEntriesWithLsar(lsarURL: lsarURL, archiveURL: standardizedArchive)
                 var matchedIndices: [Int] = []
                 var seenIndices: Set<Int> = []
 
@@ -685,7 +703,7 @@ enum ArchiveService {
                     }
                 }
             } else {
-                let allRecords = try listRarEntriesWithBsdtar(archiveURL: standardizedArchive)
+                let allRecords = try listEntriesWithBsdtar(archiveURL: standardizedArchive)
                 var matchedRawPaths: [String] = []
                 var seenRawPaths: Set<String> = []
 

@@ -360,8 +360,8 @@ struct Phase6ArchiveTests {
 
         let expectedRootNames = Set(["zażółć.txt", "Podkatalog", "raport [2027].txt", ".hidden"])
 
-        for backend in [RarBackend.unar, RarBackend.bsdtar] {
-            let rootEntries = try ArchiveService.listDirectory(in: rarURL, innerPath: "", rarBackend: backend)
+        for backend in [ArchiveBackend.unar, ArchiveBackend.bsdtar] {
+            let rootEntries = try ArchiveService.listDirectory(in: rarURL, innerPath: "", backend: backend)
             #expect(Set(rootEntries.map(\.name)) == expectedRootNames)
 
             let byName = Dictionary(uniqueKeysWithValues: rootEntries.map { ($0.name, $0) })
@@ -371,7 +371,7 @@ struct Phase6ArchiveTests {
             #expect(byName["raport [2027].txt"]?.size == Int64(Data("raport".utf8).count))
             #expect(byName[".hidden"]?.isHidden == true)
 
-            let subEntries = try ArchiveService.listDirectory(in: rarURL, innerPath: "Podkatalog", rarBackend: backend)
+            let subEntries = try ArchiveService.listDirectory(in: rarURL, innerPath: "Podkatalog", backend: backend)
             #expect(subEntries.map(\.name) == ["notatka.md"])
             #expect(subEntries[0].archiveEntryPath == "Podkatalog/notatka.md")
         }
@@ -521,7 +521,7 @@ struct Phase6ArchiveTests {
             from: rarURL,
             to: fallbackDestDir,
             conflictResolution: .overwrite,
-            rarBackend: .bsdtar
+            backend: .bsdtar
         )
         #expect(try Data(contentsOf: fallbackDestDir.appendingPathComponent("data.txt")) == Data("FROM_RAR".utf8))
         #expect(try Data(contentsOf: fallbackDestDir.appendingPathComponent("raport [2027].txt")) == Data("BRACKETS".utf8))
@@ -573,4 +573,308 @@ struct Phase6ArchiveTests {
 
         #expect(appState.quickLookTargetURL() == nil)
     }
+
+    // MARK: - 7z & tar.gz / tgz Tests
+
+    private static func createArchiveWithBsdtar(
+        from sourceDirectory: URL,
+        itemNames: [String],
+        destinationURL: URL,
+        formatArgs: [String]
+    ) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/bsdtar")
+        process.currentDirectoryURL = sourceDirectory
+        process.arguments = formatArgs + ["-cf", destinationURL.path, "--"] + itemNames
+        let stderr = Pipe()
+        process.standardOutput = Pipe()
+        process.standardError = stderr
+        try process.run()
+        let errData = stderr.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        if process.terminationStatus != 0 {
+            let msg = String(data: errData, encoding: .utf8) ?? "exit \(process.terminationStatus)"
+            throw ArchiveError.processFailed(tool: "bsdtar", message: msg)
+        }
+    }
+
+    private static func createSampleSourceTree(in root: URL) throws -> (srcDir: URL, names: [String]) {
+        let srcDir = root.appendingPathComponent("src", isDirectory: true)
+        let subDir = srcDir.appendingPathComponent("Podkatalog", isDirectory: true)
+        try FileManager.default.createDirectory(at: subDir, withIntermediateDirectories: true)
+        try Data("gęślą jaźń".utf8).write(to: srcDir.appendingPathComponent("zażółć.txt"))
+        try Data("# Notatka".utf8).write(to: subDir.appendingPathComponent("notatka.md"))
+        try Data("raport".utf8).write(to: srcDir.appendingPathComponent("raport [2027].txt"))
+        try Data("secret".utf8).write(to: srcDir.appendingPathComponent(".hidden"))
+        return (srcDir, [".hidden", "Podkatalog", "raport [2027].txt", "zażółć.txt"])
+    }
+
+    @Test("ArchiveFormat detects 7z, tar.gz, tgz case-insensitively and computes clean archiveStem")
+    func archiveFormatDetectionAndStem() throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/a.7z")) == .sevenZip)
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/a.7Z")) == .sevenZip)
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/backup.tar.gz")) == .tarGz)
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/backup.TAR.GZ")) == .tarGz)
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/backup.tgz")) == .tarGz)
+        #expect(ArchiveFormat.detect(for: URL(fileURLWithPath: "/tmp/plain.txt")) == nil)
+
+        #expect(ArchiveFormat.sevenZip.badgeLabel == "7Z")
+        #expect(ArchiveFormat.tarGz.badgeLabel == "TAR.GZ")
+
+        #expect(ArchiveFormat.archiveStem(for: URL(fileURLWithPath: "/tmp/backup.tar.gz")) == "backup")
+        #expect(ArchiveFormat.archiveStem(for: URL(fileURLWithPath: "/tmp/backup.tgz")) == "backup")
+        #expect(ArchiveFormat.archiveStem(for: URL(fileURLWithPath: "/tmp/archive.7z")) == "archive")
+        #expect(ArchiveFormat.archiveStem(for: URL(fileURLWithPath: "/tmp/archive.rar")) == "archive")
+
+        let tarGzURL = root.appendingPathComponent("backup.tar.gz")
+        let sevenZipURL = root.appendingPathComponent("data.7z")
+        try Data().write(to: tarGzURL)
+        try Data().write(to: sevenZipURL)
+
+        let tarEntry = FileEntry.from(url: tarGzURL)
+        #expect(tarEntry.isArchive)
+        #expect(tarEntry.ext == "tar.gz")
+
+        let sevenEntry = FileEntry.from(url: sevenZipURL)
+        #expect(sevenEntry.isArchive)
+        #expect(sevenEntry.ext == "7z")
+    }
+
+    @Test("7z listing, virtual navigation, full unpack (⌥F9), selective extract (F5), and bsdtar fallback")
+    @MainActor
+    func sevenZipEndToEnd() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let (srcDir, names) = try Self.createSampleSourceTree(in: root)
+        let archiveURL = root.appendingPathComponent("paczka.7z")
+        try Self.createArchiveWithBsdtar(
+            from: srcDir,
+            itemNames: names,
+            destinationURL: archiveURL,
+            formatArgs: ["--format=7zip"]
+        )
+
+        let expectedRootNames = Set(names)
+        for backend in [ArchiveBackend.unar, ArchiveBackend.bsdtar] {
+            let rootEntries = try ArchiveService.listDirectory(in: archiveURL, innerPath: "", backend: backend)
+            #expect(Set(rootEntries.map(\.name)) == expectedRootNames)
+
+            let byName = Dictionary(uniqueKeysWithValues: rootEntries.map { ($0.name, $0) })
+            #expect(byName["Podkatalog"]?.isDirectory == true)
+            #expect(byName["zażółć.txt"]?.size == Int64(Data("gęślą jaźń".utf8).count))
+            #expect(byName[".hidden"]?.isHidden == true)
+
+            let subEntries = try ArchiveService.listDirectory(in: archiveURL, innerPath: "Podkatalog", backend: backend)
+            #expect(subEntries.map(\.name) == ["notatka.md"])
+            #expect(subEntries[0].archiveEntryPath == "Podkatalog/notatka.md")
+        }
+
+        // Virtual navigation & read-only guards
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            volumesService: StubTestVolumesService(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+        await tab.loadArchiveNow(at: archiveURL, innerPath: "")
+        #expect(tab.isInsideArchive)
+        #expect(tab.archiveLocation?.format == .sevenZip)
+        #expect(tab.displayTitle == "paczka.7z")
+
+        await tab.loadArchiveNow(at: archiveURL, innerPath: "Podkatalog")
+        #expect(tab.visibleEntries.map(\.name) == ["..", "notatka.md"])
+        appState.leftPane.activeTab.cursorIndex = 1
+
+        appState.requestNewItem(isFile: false)
+        #expect(appState.newItemPrompt == nil)
+        #expect(appState.toastMessage?.contains("7Z") == true)
+
+        appState.toastMessage = nil
+        appState.requestTransfer(kind: .move)
+        #expect(appState.toastMessage?.contains("7Z") == true)
+
+        appState.toastMessage = nil
+        appState.requestPackZip()
+        #expect(appState.packArchivePrompt == nil)
+        #expect(appState.toastMessage?.contains("7Z") == true)
+        #expect(appState.quickLookTargetURL() == nil)
+
+        // Exit back to archive root then disk
+        _ = await tab.navigateToParentNow()
+        #expect(tab.archiveLocation?.isArchiveRoot == true)
+        #expect(tab.currentEntry?.name == "Podkatalog")
+        _ = await tab.navigateToParentNow()
+        #expect(!tab.isInsideArchive)
+        #expect(tab.currentEntry?.name == "paczka.7z")
+
+        // Full unpack (⌥F9) via queue without double wrapper directory
+        let outDir = root.appendingPathComponent("out7z/paczka", isDirectory: true)
+        let queue = FileOperationQueue()
+        let jobID = await queue.enqueueUnpackArchive(archiveURL: archiveURL, destinationDirectory: outDir)
+        await queue.waitUntilIdle()
+        let job = try #require(await queue.snapshot().first { $0.id == jobID })
+        #expect(job.status == .completed)
+        #expect(try Data(contentsOf: outDir.appendingPathComponent("zażółć.txt")) == Data("gęślą jaźń".utf8))
+        #expect(try Data(contentsOf: outDir.appendingPathComponent("Podkatalog/notatka.md")) == Data("# Notatka".utf8))
+        #expect(!FileManager.default.fileExists(atPath: outDir.appendingPathComponent("paczka/zażółć.txt").path))
+
+        // Selective extract (F5) with nested flattening, bracketed filename & conflict modes
+        let destDir = root.appendingPathComponent("sel7z", isDirectory: true)
+        let fallbackDir = root.appendingPathComponent("sel7z-bsdtar", isDirectory: true)
+        await queue.enqueueExtractArchiveEntries(
+            archiveURL: archiveURL,
+            entryPaths: ["Podkatalog/notatka.md", "raport [2027].txt"],
+            destinationDirectory: destDir,
+            conflictResolution: .overwrite
+        )
+        await queue.waitUntilIdle()
+        let extractedNote = destDir.appendingPathComponent("notatka.md")
+        #expect(try Data(contentsOf: extractedNote) == Data("# Notatka".utf8))
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("raport [2027].txt")) == Data("raport".utf8))
+
+        try Data("LOCAL".utf8).write(to: extractedNote)
+        await queue.enqueueExtractArchiveEntries(
+            archiveURL: archiveURL,
+            entryPaths: ["Podkatalog/notatka.md"],
+            destinationDirectory: destDir,
+            conflictResolution: .skip
+        )
+        await queue.waitUntilIdle()
+        #expect(try Data(contentsOf: extractedNote) == Data("LOCAL".utf8))
+
+        await queue.enqueueExtractArchiveEntries(
+            archiveURL: archiveURL,
+            entryPaths: ["Podkatalog/notatka.md"],
+            destinationDirectory: destDir,
+            conflictResolution: .keepBoth
+        )
+        await queue.waitUntilIdle()
+        let suffix = FileOperationHelpers.copySuffix(attempt: 1)
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("notatka\(suffix).md")) == Data("# Notatka".utf8))
+
+        try await ArchiveService.extractEntries(
+            ["Podkatalog/notatka.md", "raport [2027].txt"],
+            from: archiveURL,
+            to: fallbackDir,
+            conflictResolution: .overwrite,
+            backend: .bsdtar
+        )
+        #expect(try Data(contentsOf: fallbackDir.appendingPathComponent("notatka.md")) == Data("# Notatka".utf8))
+        #expect(try Data(contentsOf: fallbackDir.appendingPathComponent("raport [2027].txt")) == Data("raport".utf8))
+    }
+
+    @Test("tar.gz and tgz listing (no resource-fork dupes), ./ prefix, navigation, full unpack, selective extract, and read-only guards")
+    @MainActor
+    func tarGzEndToEnd() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let (srcDir, names) = try Self.createSampleSourceTree(in: root)
+        let tarGzURL = root.appendingPathComponent("backup.tar.gz")
+        let tgzDotPrefixURL = root.appendingPathComponent("dotprefix.tgz")
+
+        try Self.createArchiveWithBsdtar(
+            from: srcDir,
+            itemNames: names,
+            destinationURL: tarGzURL,
+            formatArgs: ["-z"]
+        )
+        // Create a .tgz whose entries have leading "./" prefix
+        try Self.createArchiveWithBsdtar(
+            from: srcDir,
+            itemNames: ["."],
+            destinationURL: tgzDotPrefixURL,
+            formatArgs: ["-z"]
+        )
+
+        let expectedRootNames = Set(names)
+        for backend in [ArchiveBackend.bsdtar, ArchiveBackend.unar] {
+            let rootEntries = try ArchiveService.listDirectory(in: tarGzURL, innerPath: "", backend: backend)
+            #expect(Set(rootEntries.map(\.name)) == expectedRootNames)
+            #expect(rootEntries.count == expectedRootNames.count) // no resource-fork duplicates!
+
+            let byName = Dictionary(uniqueKeysWithValues: rootEntries.map { ($0.name, $0) })
+            #expect(byName["Podkatalog"]?.isDirectory == true)
+            #expect(byName["zażółć.txt"]?.size == Int64(Data("gęślą jaźń".utf8).count))
+            #expect(byName[".hidden"]?.isHidden == true)
+
+            let dotEntries = try ArchiveService.listDirectory(in: tgzDotPrefixURL, innerPath: "", backend: backend)
+            #expect(Set(dotEntries.map(\.name)) == expectedRootNames)
+        }
+
+        // Virtual navigation, default subfolder stem ("backup"), and read-only guards
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            volumesService: StubTestVolumesService(),
+            autoLoad: false
+        )
+        appState.leftPane.activeTab.rawEntries = [FileEntry.from(url: tarGzURL)]
+        appState.leftPane.activeTab.recomputeVisibleEntries()
+        if let idx = appState.leftPane.activeTab.visibleEntries.firstIndex(where: { $0.name == "backup.tar.gz" }) {
+            appState.leftPane.activeTab.cursorIndex = idx
+        }
+        appState.requestUnpackArchive()
+        #expect(appState.unpackArchivePrompt?.defaultSubfolderName == "backup")
+        appState.cancelUnpackArchivePrompt()
+
+        let tab = appState.leftPane.activeTab
+        await tab.loadArchiveNow(at: tarGzURL, innerPath: "")
+        #expect(tab.isInsideArchive)
+        #expect(tab.archiveLocation?.format == .tarGz)
+        #expect(tab.displayTitle == "backup.tar.gz")
+
+        await tab.loadArchiveNow(at: tarGzURL, innerPath: "Podkatalog")
+        #expect(tab.visibleEntries.map(\.name) == ["..", "notatka.md"])
+        tab.cursorIndex = 1
+
+        appState.requestNewItem(isFile: true)
+        #expect(appState.newItemPrompt == nil)
+        #expect(appState.toastMessage?.contains("TAR.GZ") == true)
+
+        // Full unpack (⌥F9) via queue
+        let outDir = root.appendingPathComponent("outtgz/backup", isDirectory: true)
+        let queue = FileOperationQueue()
+        let jobID = await queue.enqueueUnpackArchive(archiveURL: tarGzURL, destinationDirectory: outDir)
+        await queue.waitUntilIdle()
+        let job = try #require(await queue.snapshot().first { $0.id == jobID })
+        #expect(job.status == .completed)
+        #expect(try Data(contentsOf: outDir.appendingPathComponent("zażółć.txt")) == Data("gęślą jaźń".utf8))
+        #expect(try Data(contentsOf: outDir.appendingPathComponent("Podkatalog/notatka.md")) == Data("# Notatka".utf8))
+
+        // Selective extract (F5) from both regular .tar.gz and ./-prefixed .tgz
+        let destDir = root.appendingPathComponent("seltgz", isDirectory: true)
+        let dotDestDir = root.appendingPathComponent("seldot", isDirectory: true)
+        await queue.enqueueExtractArchiveEntries(
+            archiveURL: tarGzURL,
+            entryPaths: ["Podkatalog/notatka.md", "raport [2027].txt"],
+            destinationDirectory: destDir,
+            conflictResolution: .overwrite
+        )
+        await queue.waitUntilIdle()
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("notatka.md")) == Data("# Notatka".utf8))
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("raport [2027].txt")) == Data("raport".utf8))
+
+        try await ArchiveService.extractEntries(
+            ["Podkatalog/notatka.md"],
+            from: tgzDotPrefixURL,
+            to: dotDestDir,
+            conflictResolution: .overwrite
+        )
+        #expect(try Data(contentsOf: dotDestDir.appendingPathComponent("notatka.md")) == Data("# Notatka".utf8))
+    }
+}
+
+private struct StubTestVolumesService: VolumesProviding {
+    func mountedVolumes() -> [MountedVolume] { [] }
+    func eject(volumeURL: URL) async throws {}
 }

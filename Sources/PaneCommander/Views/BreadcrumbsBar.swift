@@ -117,7 +117,7 @@ struct BreadcrumbsBar: View {
     @ViewBuilder
     private func archiveBreadcrumbTrail(_ archiveLoc: ArchiveLocation) -> some View {
         let segments = PathResolver.archiveSegments(for: archiveLoc)
-        let badgeColor: Color = archiveLoc.format == .rar ? .purple : .orange
+        let badgeColor = archiveAccentColor(for: archiveLoc.format)
 
         Text(archiveLoc.format.badgeLabel)
             .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -185,8 +185,16 @@ struct BreadcrumbsBar: View {
         if isLast {
             return isActivePane ? .primary : .secondary
         }
-        let accent: Color = format == .rar ? .purple : .orange
-        return segment.isArchiveBoundary ? accent : .secondary
+        return segment.isArchiveBoundary ? archiveAccentColor(for: format) : .secondary
+    }
+
+    private func archiveAccentColor(for format: ArchiveFormat) -> Color {
+        switch format {
+        case .zip: return .orange
+        case .rar: return .purple
+        case .sevenZip: return .teal
+        case .tarGz: return .indigo
+        }
     }
 
     private var diskBreadcrumbTrail: some View {

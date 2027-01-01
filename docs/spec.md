@@ -30,7 +30,7 @@ Minimalistyczny, zintegrowany z kontrolkami okna macOS:
 * Wyraźne wizualne rozróżnienie **aktywnego panelu** (subtelna górna linia akcentu + aktywny fokus wiersza w kolorze systemowym `accentColor`) i **nieaktywnego panelu** (przygaszone tło zaznaczenia, jak w natywnym `NSTableView`).
 * Każdy panel zawiera niezależnie:
   1. **Pasek zakładek (Tabs):** wiele kart na panel, przycisk `+` (`⌘T`), zamykanie `×` (`⌘W`).
-  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum `.zip` / `.rar` wyświetla subtelny badge `ZIP` / `RAR`.
+  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum wyświetla subtelny badge (`ZIP` / `RAR` / `7Z` / `TAR.GZ`).
   3. **Lista plików (Tabela):**
      * 5 kolumn widocznych domyślnie w MVP:
        1. `Nazwa` (ikona systemowa + nazwa pliku/katalogu)
@@ -55,7 +55,7 @@ Dyskretny, natywnie ostylowany pasek skrótów (klikalny myszką i sterowany kla
 * `Tab` — przełączenie fokusu między lewym a prawym panelem.
 * `⌘=` — otwarcie bieżącego katalogu (lub wnętrza archiwum) z aktywnego panelu w przeciwnym panelu (fokus pozostaje w aktywnym panelu).
 * `↑` / `↓` — poruszanie kursorem po liście.
-* `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum `.zip` / `.rar` lub otwarcie pliku domyślną aplikacją macOS.
+* `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum (`.zip`, `.rar`, `.7z`, `.tar.gz` / `.tgz`) lub otwarcie pliku domyślną aplikacją macOS.
 * `Backspace` — przejście do katalogu nadrzędnego (`..`), o ile nie jest aktywny szybki filtr.
 * `Spacja` — zaznaczenie/odznaczenie bieżącego elementu (w stylu Total Commandera: wyróżnienie kolorem + automatyczne przesunięcie kursora o 1 wiersz w dół).
 * `⌘.` — globalne pokazywanie/ukrywanie plików ukrytych (`.dotfiles`).
@@ -100,10 +100,10 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
     * Operacje krótsze niż ~300 ms kończą się cicho (odświeżenie panelu bez migania okien postępu).
     * Operacje dłuższe automatycznie pokazują aktywną pigułkę postępu w górnym pasku (np. `Kopiowanie 42%`), a po kliknięciu — popover kolejki z paskami postępu, prędkością i przyciskiem **Anuluj**.
 
-### 3.4. Archiwa (`.zip`, `.rar`)
-* **Wchodzenie do środka `.zip` i `.rar`** jak do zwykłego katalogu (przeglądanie zawartości w trybie read-only w panelu z oznaczeniem `ZIP` lub `RAR` w breadcrumbs). Obsługa `.rar` realizowana jest przez wbudowane (zbundlowane) narzędzia `unar` / `lsar` (LGPL-2.1) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`).
-* **`⌥F5` Pakowanie do `.zip`** — spakowanie zaznaczonych plików/folderów (lub elementu pod kursorem) do archiwum `.zip` w przeciwnym (domyślnie) lub bieżącym panelu z oknem/sheetem nazwy archiwum. (Tworzenie `.rar` wymaga własnościowego kompresora RARLAB, więc pakowanie pozostaje w formacie `.zip`.)
-* **`⌥F9` Rozpakowywanie `.zip` / `.rar`** — rozpakowanie zaznaczonego archiwum `.zip` lub `.rar` (lub całego archiwum pod kursorem) do katalogu docelowego w przeciwnym panelu (z opcją rozpakowania do podfolderu o nazwie archiwum), obok kopiowania (`F5`) wybranych plików z wnętrza otwartego archiwum.
+### 3.4. Archiwa (`.zip`, `.rar`, `.7z`, `.tar.gz`)
+* **Wchodzenie do środka `.zip`, `.rar`, `.7z` i `.tar.gz` / `.tgz`** jak do zwykłego katalogu (przeglądanie zawartości w trybie read-only w panelu z oznaczeniem `ZIP`, `RAR`, `7Z` lub `TAR.GZ` w breadcrumbs). Obsługa `.rar` i `.7z` realizowana jest przez wbudowane (zbundlowane) narzędzia `unar` / `lsar` (LGPL-2.1) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`), a `.tar.gz` / `.tgz` przez systemowy `/usr/bin/bsdtar`.
+* **`⌥F5` Pakowanie do `.zip`** — spakowanie zaznaczonych plików/folderów (lub elementu pod kursorem) do archiwum `.zip` w przeciwnym (domyślnie) lub bieżącym panelu z oknem/sheetem nazwy archiwum. (Tworzenie `.rar`, `.7z` i `.tar.gz` nie jest częścią MVP — pakowanie pozostaje w formacie `.zip`.)
+* **`⌥F9` Rozpakowywanie `.zip` / `.rar` / `.7z` / `.tar.gz`** — rozpakowanie zaznaczonego archiwum (lub całego archiwum pod kursorem) do katalogu docelowego w przeciwnym panelu (z opcją rozpakowania do podfolderu o nazwie archiwum; dla `foo.tar.gz` domyślnie `foo/`), obok kopiowania (`F5`) wybranych plików z wnętrza otwartego archiwum.
 
 ### 3.5. Podgląd, wyszukiwanie i integracje
 * **`F3` Podgląd QuickLook:** natywny systemowy `QLPreviewPanel` (`Quartz.QuickLookUI`), obsługujący obrazy, PDF, kod, dokumenty, wideo bez zewnętrznych zależności.
@@ -122,5 +122,5 @@ Aby wersja 1 powstała szybko i była stabilna, poniższe elementy odkładamy ś
 * Konfigurowanie widoczności i kolejności kolumn (PPM na nagłówek tabeli).
 * Wyszukiwanie w treści plików oraz akcja *Feed to listbox* (wstawienie wyników `⌘F` jako wirtualnej listy w panelu).
 * Konfiguracja własnego terminala/edytora pod `F12` (np. Ghostty, iTerm2, VS Code) oraz własnych skrótów klawiszowych.
-* Obsługa innych formatów archiwów (`.tar.gz`, `.7z`).
+* Tworzenie archiwów innych niż `.zip` (np. `.tar.gz`, `.7z`, `.rar`).
 * Połączenia zdalne (SFTP/SMB) i porównywanie katalogów.

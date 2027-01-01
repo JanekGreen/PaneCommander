@@ -1622,7 +1622,7 @@ final class AppState {
 
         let dstTab = pane(srcSide.opposite).activeTab
         let destDir = dstTab.isInsideArchive ? srcTab.currentURL : dstTab.currentURL
-        let stem = entry.url.deletingPathExtension().lastPathComponent
+        let stem = ArchiveFormat.archiveStem(for: entry.url)
         unpackArchivePrompt = UnpackArchivePrompt(
             archiveURL: entry.url.standardizedFileURL,
             destinationDirectory: destDir.standardizedFileURL,

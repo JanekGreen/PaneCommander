@@ -21,11 +21,12 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
   * APFS fast path (`COPYFILE_CLONE` / atomic `moveItem`) and 4 MB streaming copy with live byte progress, speed (MB/s), and mid-flight cancellation cleanup.
   * Name conflict resolution (`Nadpisz` / Overwrite, `Pomiń` / Skip, `Zachowaj oba` / Keep both).
   * Fast operations (<300 ms) finish silently; longer jobs automatically display a progress pill and queue popover in the toolbar.
-* **`.zip` and `.rar` Archives**:
-  * Browse inside `.zip` and `.rar` archives in read-only mode with a `ZIP` / `RAR` badge in breadcrumbs.
+* **`.zip`, `.rar`, `.7z`, and `.tar.gz` Archives**:
+  * Browse inside `.zip`, `.rar`, `.7z`, and `.tar.gz` / `.tgz` archives in read-only mode with a format badge (`ZIP` / `RAR` / `7Z` / `TAR.GZ`) in breadcrumbs.
   * `.zip`: pure-Swift Central Directory reader (ZIP/ZIP64 + UTF-8) plus system `zip`, `ditto`, and `unzip`.
-  * `.rar`: bundled **`unar` / `lsar`** binaries (LGPL-2.1-or-later) with automatic fallback to system `/usr/bin/bsdtar` (`libarchive`) and password-protected archive detection.
-  * Pack to `.zip` (`⌥F5`), unpack full `.zip` / `.rar` archives (`⌥F9`), and selectively extract entries from inside an open archive (`F5`).
+  * `.rar` / `.7z`: bundled **`unar` / `lsar`** binaries (LGPL-2.1-or-later) with automatic fallback to system `/usr/bin/bsdtar` (`libarchive`) and password-protected archive detection.
+  * `.tar.gz` / `.tgz`: system `/usr/bin/bsdtar` (`libarchive`) with AppleDouble filtering and `./`-prefix normalization.
+  * Pack to `.zip` (`⌥F5`), unpack full `.zip` / `.rar` / `.7z` / `.tar.gz` archives (`⌥F9`), and selectively extract entries from inside an open archive (`F5`).
 * **Preview, Search & Integrations**:
   * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
   * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
@@ -97,7 +98,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `⌘=` | Open active pane's folder (or archive) in the opposite pane |
 | `↑` / `↓` | Move cursor |
 | `Home` / `End` | Jump to top / bottom of list |
-| `Enter` / `⌘↓` / double-click | Enter folder or archive (`.zip` / `.rar`), or open file |
+| `Enter` / `⌘↓` / double-click | Enter folder or archive (`.zip`, `.rar`, `.7z`, `.tar.gz`), or open file |
 | `Backspace` / `⌘↑` | Shrink quick filter or navigate to parent directory (`..`) |
 | `Space` | Toggle mark on item and advance cursor down |
 | *Any printable key* | Start / append to Quick Filter |
@@ -128,7 +129,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | :--- | :--- |
 | `F5` | Copy to opposite pane (or extract selected entries from inside an archive) |
 | `⌥F5` | Pack selected items into a `.zip` archive |
-| `⌥F9` | Unpack `.zip` or `.rar` archive under cursor |
+| `⌥F9` | Unpack `.zip`, `.rar`, `.7z`, or `.tar.gz` archive under cursor |
 | `F6` | Move to opposite pane |
 | `⇧F6` | Inline rename |
 | `F7` | New folder |
@@ -220,11 +221,12 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * Szybka ścieżka APFS (`COPYFILE_CLONE` / atomowe `moveItem`) oraz strumieniowe kopiowanie blokami 4 MB z realnym postępem, prędkością (MB/s) i anulowaniem w locie.
   * Obsługa konfliktów nazw (`Nadpisz` / `Pomiń` / `Zachowaj oba`).
   * Krótkie operacje (<300 ms) kończą się cicho; dłuższe automatycznie pokazują pigułkę postępu i popover kolejki w pasku narzędzi.
-* **Archiwa `.zip` i `.rar`**:
-  * Wchodzenie do środka archiwów `.zip` i `.rar` w trybie read-only z badge'em `ZIP` / `RAR` w breadcrumbs.
+* **Archiwa `.zip`, `.rar`, `.7z` i `.tar.gz`**:
+  * Wchodzenie do środka archiwów `.zip`, `.rar`, `.7z` oraz `.tar.gz` / `.tgz` w trybie read-only z badge'em formatu (`ZIP` / `RAR` / `7Z` / `TAR.GZ`) w breadcrumbs.
   * `.zip`: czysto-swiftowy parser Central Directory (ZIP/ZIP64 + UTF-8) oraz systemowe `zip`, `ditto`, `unzip`.
-  * `.rar`: zbundlowane narzędzia **`unar` / `lsar`** (LGPL-2.1-or-later) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`) oraz ochroną przed archiwami na hasło.
-  * Pakowanie do `.zip` (`⌥F5`), rozpakowywanie całego archiwum `.zip` / `.rar` (`⌥F9`) oraz selektywne wypakowywanie zaznaczonych plików z wnętrza archiwum (`F5`).
+  * `.rar` / `.7z`: zbundlowane narzędzia **`unar` / `lsar`** (LGPL-2.1-or-later) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`) oraz ochroną przed archiwami na hasło.
+  * `.tar.gz` / `.tgz`: systemowy `/usr/bin/bsdtar` (`libarchive`) z filtrowaniem metadanych AppleDouble i normalizacją prefiksu `./`.
+  * Pakowanie do `.zip` (`⌥F5`), rozpakowywanie całego archiwum `.zip` / `.rar` / `.7z` / `.tar.gz` (`⌥F9`) oraz selektywne wypakowywanie zaznaczonych plików z wnętrza archiwum (`F5`).
 * **Podgląd, wyszukiwanie i integracje**:
   * Natywny **QuickLook (`F3`)** z aktualizacją podglądu na żywo przy ruchu strzałkami `↑` / `↓`.
   * **Terminal (`F12`)** — otwiera bieżący katalog aktywnego panelu w `Terminal.app`.
@@ -296,7 +298,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `⌘=` | Otwórz katalog (lub archiwum) z aktywnego panelu w drugim panelu |
 | `↑` / `↓` | Ruch kursorem po liście |
 | `Home` / `End` | Skok na początek / koniec listy |
-| `Enter` / `⌘↓` / dwuklik | Wejście do katalogu lub archiwum (`.zip` / `.rar`), otwarcie pliku |
+| `Enter` / `⌘↓` / dwuklik | Wejście do katalogu lub archiwum (`.zip`, `.rar`, `.7z`, `.tar.gz`), otwarcie pliku |
 | `Backspace` / `⌘↑` | Skrócenie szybkiego filtra lub przejście do katalogu nadrzędnego (`..`) |
 | `Spacja` | Zaznaczenie/odznaczenie elementu i przejście o wiersz niżej |
 | *Dowolny znak* | Uruchomienie / dopisywanie do szybkiego filtra (`Quick Filter`) |
@@ -327,7 +329,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | :--- | :--- |
 | `F5` | Kopiuj do przeciwnego panelu (lub wypakuj zaznaczone elementy z wnętrza archiwum) |
 | `⌥F5` | Spakuj zaznaczone elementy do archiwum `.zip` |
-| `⌥F9` | Rozpakuj archiwum `.zip` lub `.rar` pod kursorem |
+| `⌥F9` | Rozpakuj archiwum `.zip`, `.rar`, `.7z` lub `.tar.gz` pod kursorem |
 | `F6` | Przenieś do przeciwnego panelu |
 | `⇧F6` | Zmiana nazwy w miejscu (inline rename) |
 | `F7` | Nowy folder |

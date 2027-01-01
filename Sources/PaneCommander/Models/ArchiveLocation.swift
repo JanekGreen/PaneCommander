@@ -3,16 +3,39 @@ import Foundation
 enum ArchiveFormat: String, Sendable, Equatable, Hashable {
     case zip
     case rar
+    case sevenZip = "7z"
+    case tarGz = "tar.gz"
 
-    var badgeLabel: String { rawValue.uppercased() }
+    var badgeLabel: String {
+        switch self {
+        case .zip: return "ZIP"
+        case .rar: return "RAR"
+        case .sevenZip: return "7Z"
+        case .tarGz: return "TAR.GZ"
+        }
+    }
+
     var fileExtension: String { rawValue }
 
     static func detect(for url: URL) -> ArchiveFormat? {
+        let lowerName = url.lastPathComponent.lowercased()
+        if lowerName.hasSuffix(".tar.gz") || lowerName.hasSuffix(".tgz") {
+            return .tarGz
+        }
         switch url.pathExtension.lowercased() {
         case "zip": return .zip
         case "rar": return .rar
+        case "7z": return .sevenZip
         default: return nil
         }
+    }
+
+    static func archiveStem(for url: URL) -> String {
+        let name = url.lastPathComponent
+        if name.lowercased().hasSuffix(".tar.gz") {
+            return String(name.dropLast(".tar.gz".count))
+        }
+        return url.deletingPathExtension().lastPathComponent
     }
 }
 

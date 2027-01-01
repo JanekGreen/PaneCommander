@@ -76,7 +76,7 @@
 "fn.delete" = "Delete";
 "fn.delete_permanently" = "Delete permanently";
 "fn.unpack" = "Unpack";
-"fn.unpack.help" = "Unpack ZIP/RAR archive (⌥F9)";
+"fn.unpack.help" = "Unpack archive (⌥F9)";
 "fn.terminal" = "Terminal";
 "fn.terminal.help" = "Open in Terminal (F12)";
 
@@ -227,8 +227,8 @@
 "toast.select_to_pack" = "Select files or folders to pack.";
 "toast.archive_name_empty" = "Archive name cannot be empty.";
 "toast.unpack_use_f5" = "Use F5 to extract selected files from inside an archive.";
-"toast.select_archive_to_unpack" = "Select a .zip or .rar archive to unpack.";
-"toast.not_supported_archive" = "File “%@” is not a .zip or .rar archive.";
+"toast.select_archive_to_unpack" = "Select an archive (.zip, .rar, .7z, .tar.gz) to unpack.";
+"toast.not_supported_archive" = "File “%@” is not a supported archive (.zip, .rar, .7z, .tar.gz).";
 "toast.select_to_preview" = "Select a file or folder to preview.";
 "toast.archive_file_read_only" = "File inside %@ archive (read-only). Use F5 to extract.";
 
@@ -250,12 +250,12 @@
 "error.archive.process_failed" = "%@ error: %@";
 "error.archive.unsafe_path" = "Unsafe path inside archive: %@";
 "error.archive.empty_selection" = "No items selected to pack.";
-"error.archive.unsupported" = "File “%@” is not a supported archive (.zip, .rar).";
+"error.archive.unsupported" = "File “%@” is not a supported archive (.zip, .rar, .7z, .tar.gz).";
 "error.archive.password_protected" = "Archive “%@” is password-protected (currently unsupported).";
 "error.archive.too_small" = "File is too small.";
 "error.archive.no_eocd" = "End of Central Directory (EOCD) header not found.";
 "error.archive.corrupt_cd" = "Corrupted Central Directory offset.";
-"error.archive.lsar_parse" = "Failed to read RAR file list (lsar).";
+"error.archive.lsar_parse" = "Failed to read archive file list (lsar).";
 "error.archive.missing_dest" = "Missing destination archive path.";
 "error.archive.missing_paths" = "Missing archive path or destination directory.";
 "error.archive.missing_entries" = "Missing entries to extract.";

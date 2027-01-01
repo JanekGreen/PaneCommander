@@ -158,6 +158,9 @@ struct FileEntry: Identifiable, Sendable, Equatable, Hashable {
         if isDirectory && !isPackage {
             return ""
         }
+        if !isDirectory && url.lastPathComponent.lowercased().hasSuffix(".tar.gz") {
+            return "tar.gz"
+        }
         return url.pathExtension
     }
 }
