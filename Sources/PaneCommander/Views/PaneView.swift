@@ -68,6 +68,7 @@ struct PaneView: View {
                 focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex
+                    appState.syncQuickLookIfVisible()
                 },
                 onSortChange: { descriptor in
                     tab.setSort(descriptor)
@@ -149,6 +150,18 @@ struct PaneView: View {
                 onDelete: { permanent in
                     appState.setActivePane(side)
                     appState.requestDelete(permanentOnly: permanent)
+                },
+                onQuickLook: {
+                    appState.setActivePane(side)
+                    appState.toggleQuickLook()
+                },
+                onOpenTerminal: {
+                    appState.setActivePane(side)
+                    appState.openTerminalInActivePane()
+                },
+                onOpenSearch: {
+                    appState.setActivePane(side)
+                    appState.openSearchPalette()
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

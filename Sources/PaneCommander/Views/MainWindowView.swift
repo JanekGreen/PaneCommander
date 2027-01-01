@@ -74,6 +74,30 @@ struct MainWindowView: View {
                 }
 
                 Button {
+                    appState.openSearchPalette()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Text("Szukaj")
+                            .font(.system(size: 11.5, weight: .medium))
+                        Text("⌘F")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.secondary.opacity(appState.isSearchPalettePresented ? 0.24 : 0.14))
+                    )
+                    .foregroundStyle(Color.primary)
+                }
+                .buttonStyle(.plain)
+                .help("Szukaj przez Spotlight lub skanowanie dysku (⌘F)")
+
+                Button {
                     appState.toggleShowHidden()
                 } label: {
                     HStack(spacing: 4) {
@@ -105,6 +129,14 @@ struct MainWindowView: View {
             if !isPresented {
                 appState.pane(appState.activePane).requestTableFocus()
             }
+        }
+        .onChange(of: appState.isSearchPalettePresented) { _, isPresented in
+            if !isPresented {
+                appState.pane(appState.activePane).requestTableFocus()
+            }
+        }
+        .sheet(isPresented: $appState.isSearchPalettePresented) {
+            SearchPaletteView(appState: appState)
         }
         .sheet(item: $appState.newItemPrompt) { prompt in
             NewItemSheet(

@@ -586,6 +586,10 @@ final class AppState {
     var transferConflictPrompt: TransferConflictPrompt?
     var toastMessage: String?
 
+    // QuickLook, Terminal & Search (Phase 5)
+    var isSearchPalettePresented: Bool = false
+    var searchMode: SearchMode = .spotlight
+
     let leftPane: PaneState
     let rightPane: PaneState
 
@@ -595,6 +599,8 @@ final class AppState {
     private let watcherFactory: @MainActor () -> (any DirectoryWatching)?
     @ObservationIgnored
     private let bookmarksStore: any BookmarksPersisting
+    @ObservationIgnored
+    private let terminalLauncher: any TerminalLaunching
     @ObservationIgnored
     private let autoLoadTabs: Bool
     @ObservationIgnored
@@ -615,6 +621,7 @@ final class AppState {
     var isAnyModalOpen: Bool {
         isBookmarksPopoverPresented
             || isQueuePopoverPresented
+            || isSearchPalettePresented
             || newItemPrompt != nil
             || deletePrompt != nil
             || transferConflictPrompt != nil
@@ -627,12 +634,14 @@ final class AppState {
         watcherFactory: @escaping @MainActor () -> (any DirectoryWatching)? = { DirectoryWatcher() },
         bookmarksStore: any BookmarksPersisting = BookmarksStore(),
         operationQueue: FileOperationQueue = FileOperationQueue(),
+        terminalLauncher: any TerminalLaunching = TerminalLauncher(),
         autoLoad: Bool = true
     ) {
         self.fileSystem = fileSystem
         self.watcherFactory = watcherFactory
         self.bookmarksStore = bookmarksStore
         self.operationQueue = operationQueue
+        self.terminalLauncher = terminalLauncher
         self.autoLoadTabs = autoLoad
 
         if let snapshot = bookmarksStore.load() {
@@ -732,6 +741,7 @@ final class AppState {
         }
         activePane = activePane.opposite
         pane(activePane).requestTableFocus()
+        syncQuickLookIfVisible()
     }
 
     func setActivePane(_ side: PaneSide) {
@@ -1197,6 +1207,85 @@ final class AppState {
             guard !Task.isCancelled else { return }
             self?.toastMessage = nil
         }
+    }
+
+    // MARK: - QuickLook, Terminal & Search (Phase 5)
+
+    func quickLookTargetURL() -> URL? {
+        guard let entry = pane(activePane).activeTab.currentEntry, !entry.isParentLink else {
+            return nil
+        }
+        return entry.url.standardizedFileURL
+    }
+
+    func toggleQuickLook() {
+        let controller = QuickLookController.shared
+        controller.onMoveSelection = { [weak self] delta in
+            self?.moveActiveSelection(by: delta)
+        }
+        if !controller.isVisible && quickLookTargetURL() == nil {
+            showToast("Wybierz plik lub folder do podglądu.")
+            return
+        }
+        controller.toggle(url: quickLookTargetURL())
+    }
+
+    func syncQuickLookIfVisible() {
+        guard QuickLookController.shared.isVisible else { return }
+        QuickLookController.shared.updatePreview(url: quickLookTargetURL())
+    }
+
+    private func moveActiveSelection(by delta: Int) {
+        let tab = pane(activePane).activeTab
+        guard !tab.visibleEntries.isEmpty else { return }
+        let nextIndex = max(0, min(tab.visibleEntries.count - 1, tab.cursorIndex + delta))
+        if nextIndex != tab.cursorIndex {
+            tab.cursorIndex = nextIndex
+            syncQuickLookIfVisible()
+        }
+    }
+
+    func openTerminalInActivePane() {
+        let dirURL = pane(activePane).activeTab.currentURL.standardizedFileURL
+        do {
+            try terminalLauncher.openTerminal(at: dirURL)
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    func openSearchPalette() {
+        isBookmarksPopoverPresented = false
+        isQueuePopoverPresented = false
+        isSearchPalettePresented = true
+    }
+
+    func closeSearchPalette() {
+        isSearchPalettePresented = false
+        pane(activePane).requestTableFocus()
+    }
+
+    func revealSearchResult(_ item: SearchResultItem) {
+        isSearchPalettePresented = false
+        let hasHiddenParent = item.relativeDirectory
+            .split(separator: "/")
+            .contains { $0.hasPrefix(".") }
+        if (item.isHidden || hasHiddenParent) && !showHidden {
+            toggleShowHidden()
+        }
+
+        let targetPane = pane(activePane)
+        let tab = targetPane.activeTab
+        let parentURL = item.parentURL.standardizedFileURL
+        let itemURL = item.url.standardizedFileURL
+
+        if autoLoadTabs {
+            tab.navigate(to: parentURL, selectingChildURL: itemURL)
+        } else {
+            tab.currentURL = parentURL
+            tab.recomputeVisibleEntries(preferredFocusURL: itemURL)
+        }
+        targetPane.requestTableFocus()
     }
 
     // MARK: - View & Navigation

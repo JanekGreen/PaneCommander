@@ -60,6 +60,11 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut("d", modifiers: .command)
 
+                Button("Szukaj...") {
+                    appState.openSearchPalette()
+                }
+                .keyboardShortcut("f", modifiers: .command)
+
                 Button("Katalog nadrzędny") {
                     appState.handleBackspaceInActivePane()
                 }
@@ -95,6 +100,12 @@ struct PaneCommanderApp: App {
             }
 
             CommandMenu("Operacje") {
+                Button("Podgląd QuickLook (F3)") {
+                    appState.toggleQuickLook()
+                }
+
+                Divider()
+
                 Button("Kopiuj (F5)") {
                     appState.requestTransfer(kind: .copy)
                 }
@@ -125,6 +136,12 @@ struct PaneCommanderApp: App {
 
                 Button("Usuń na stałe (⇧F8)") {
                     appState.requestDelete(permanentOnly: true)
+                }
+
+                Divider()
+
+                Button("Otwórz w Terminalu (F12)") {
+                    appState.openTerminalInActivePane()
                 }
             }
 

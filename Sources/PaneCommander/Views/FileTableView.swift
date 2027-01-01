@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import QuickLookUI
 import SwiftUI
 
 struct FileTableView: NSViewRepresentable {
@@ -38,6 +39,9 @@ struct FileTableView: NSViewRepresentable {
     let onNewFolder: () -> Void
     let onNewFile: () -> Void
     let onDelete: (Bool) -> Void
+    let onQuickLook: () -> Void
+    let onOpenTerminal: () -> Void
+    let onOpenSearch: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -99,6 +103,9 @@ struct FileTableView: NSViewRepresentable {
         tableView.onNewFolder = { [weak coordinator] in coordinator?.parent.onNewFolder() }
         tableView.onNewFile = { [weak coordinator] in coordinator?.parent.onNewFile() }
         tableView.onDelete = { [weak coordinator] permanent in coordinator?.parent.onDelete(permanent) }
+        tableView.onQuickLook = { [weak coordinator] in coordinator?.parent.onQuickLook() }
+        tableView.onOpenTerminal = { [weak coordinator] in coordinator?.parent.onOpenTerminal() }
+        tableView.onOpenSearch = { [weak coordinator] in coordinator?.parent.onOpenSearch() }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -543,6 +550,9 @@ final class CommanderTableView: NSTableView {
     var onNewFolder: (() -> Void)?
     var onNewFile: (() -> Void)?
     var onDelete: ((Bool) -> Void)?
+    var onQuickLook: (() -> Void)?
+    var onOpenTerminal: (() -> Void)?
+    var onOpenSearch: (() -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -593,6 +603,9 @@ final class CommanderTableView: NSTableView {
                 return true
             case "d":
                 onToggleBookmarks?()
+                return true
+            case "f":
+                onOpenSearch?()
                 return true
             default:
                 break
@@ -667,6 +680,16 @@ final class CommanderTableView: NSTableView {
                 onCopy?()
                 return
             }
+        case 99: // F3
+            if mods.isEmpty {
+                onQuickLook?()
+                return
+            }
+        case 111: // F12
+            if mods.isEmpty {
+                onOpenTerminal?()
+                return
+            }
         case 97: // F6
             if mods.isEmpty {
                 onMove?()
@@ -730,6 +753,26 @@ final class CommanderTableView: NSTableView {
             scalar.value >= 0x20
                 && scalar.value != 0x7F
                 && !(0xF700...0xF8FF).contains(scalar.value)
+        }
+    }
+
+    // MARK: - QLPreviewPanel Control
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+        true
+    }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        guard let panel else { return }
+        MainActor.assumeIsolated {
+            QuickLookController.shared.attach(to: panel)
+        }
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        guard let panel else { return }
+        MainActor.assumeIsolated {
+            QuickLookController.shared.detach(from: panel)
         }
     }
 }

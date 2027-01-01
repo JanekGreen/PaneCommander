@@ -15,11 +15,11 @@ struct FunctionKeyBar: View {
                 fnButton(
                     key: "F3",
                     label: "Podgląd",
-                    isEnabled: false,
+                    isEnabled: true,
                     isDestructive: false,
-                    action: {}
+                    action: { appState.toggleQuickLook() }
                 )
-                .help("Podgląd QuickLook — Faza 5")
+                .help("Podgląd QuickLook (F3)")
 
                 fnButton(
                     key: "F5",
@@ -62,11 +62,11 @@ struct FunctionKeyBar: View {
                 fnButton(
                     key: "F12",
                     label: "Terminal",
-                    isEnabled: false,
+                    isEnabled: true,
                     isDestructive: false,
-                    action: {}
+                    action: { appState.openTerminalInActivePane() }
                 )
-                .help("Otwórz w Terminalu — Faza 5")
+                .help("Otwórz w Terminalu (F12)")
             }
             .padding(.horizontal, 8)
             .frame(height: 32)
