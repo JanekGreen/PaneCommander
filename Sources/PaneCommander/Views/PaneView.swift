@@ -89,6 +89,10 @@ struct PaneView: View {
                 onSwitchPane: {
                     appState.switchActivePane()
                 },
+                onSyncOppositePane: {
+                    appState.setActivePane(side)
+                    appState.matchOppositePaneToActive()
+                },
                 onToggleHidden: {
                     appState.toggleShowHidden()
                 },

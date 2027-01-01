@@ -242,4 +242,54 @@ struct Phase2NavigationTests {
         }
         #expect(sawDeleted)
     }
+
+    @MainActor
+    @Test("matchOppositePaneToActive (⌘=) syncs disk paths and archive locations without switching active pane")
+    func matchOppositePaneToActiveTest() throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let dirLeft = root.appendingPathComponent("LeftDir", isDirectory: true)
+        let dirRight = root.appendingPathComponent("RightDir", isDirectory: true)
+        try FileManager.default.createDirectory(at: dirLeft, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dirRight, withIntermediateDirectories: true)
+
+        let appState = AppState(
+            leftInitialURL: dirLeft,
+            rightInitialURL: dirRight,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+
+        // Left active -> right matches left, focus stays left
+        appState.matchOppositePaneToActive()
+        #expect(appState.activePane == .left)
+        #expect(appState.rightPane.activeTab.currentURL == dirLeft)
+
+        // Right active -> left matches right, focus stays right
+        appState.rightPane.activeTab.currentURL = dirRight
+        appState.setActivePane(.right)
+        appState.matchOppositePaneToActive()
+        #expect(appState.activePane == .right)
+        #expect(appState.leftPane.activeTab.currentURL == dirRight)
+
+        // Sync archive location from right to left
+        let archiveLoc = ArchiveLocation(
+            archiveURL: dirRight.appendingPathComponent("bundle.zip"),
+            innerPath: "Sub"
+        )
+        appState.rightPane.activeTab.archiveLocation = archiveLoc
+        appState.matchOppositePaneToActive()
+        #expect(appState.leftPane.activeTab.archiveLocation == archiveLoc)
+        #expect(appState.activePane == .right)
+
+        // Syncing back from disk clears archiveLocation in opposite pane
+        appState.setActivePane(.right)
+        appState.rightPane.activeTab.archiveLocation = nil
+        appState.rightPane.activeTab.currentURL = dirLeft
+        appState.matchOppositePaneToActive()
+        #expect(appState.leftPane.activeTab.archiveLocation == nil)
+        #expect(appState.leftPane.activeTab.currentURL == dirLeft)
+    }
 }

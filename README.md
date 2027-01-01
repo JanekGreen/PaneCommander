@@ -89,6 +89,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | Shortcut | Action |
 | :--- | :--- |
 | `Tab` | Switch active pane (left ↔ right) |
+| `⌘=` | Open active pane's folder (or archive) in the opposite pane |
 | `↑` / `↓` | Move cursor |
 | `Home` / `End` | Jump to top / bottom of list |
 | `Enter` / `⌘↓` / double-click | Enter folder or archive (`.zip` / `.rar`), or open file |
@@ -282,6 +283,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | Skrót | Działanie |
 | :--- | :--- |
 | `Tab` | Przełączenie aktywnego panelu (lewy ↔ prawy) |
+| `⌘=` | Otwórz katalog (lub archiwum) z aktywnego panelu w drugim panelu |
 | `↑` / `↓` | Ruch kursorem po liście |
 | `Home` / `End` | Skok na początek / koniec listy |
 | `Enter` / `⌘↓` / dwuklik | Wejście do katalogu lub archiwum (`.zip` / `.rar`), otwarcie pliku |

@@ -9,6 +9,7 @@
 "nav.parent_folder" = "Parent folder";
 "menu.navigation" = "Navigation";
 "menu.nav.switch_pane" = "Switch Pane (Tab)";
+"menu.nav.sync_opposite_pane" = "Open Same Folder in Opposite Pane";
 "menu.nav.edit_path" = "Edit Path";
 "menu.nav.bookmarks" = "Bookmarks";
 "menu.nav.add_bookmark" = "Add Folder to Bookmarks";

@@ -54,6 +54,11 @@ struct PaneCommanderApp: App {
                     appState.switchActivePane()
                 }
 
+                Button(L10n.text("menu.nav.sync_opposite_pane")) {
+                    appState.matchOppositePaneToActive()
+                }
+                .keyboardShortcut("=", modifiers: .command)
+
                 Button(L10n.text("menu.nav.edit_path")) {
                     appState.beginEditingPathInActivePane()
                 }

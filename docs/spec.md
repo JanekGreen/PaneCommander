@@ -53,6 +53,7 @@ Dyskretny, natywnie ostylowany pasek skrótów (klikalny myszką i sterowany kla
 
 ### 3.1. Nawigacja i zaznaczanie
 * `Tab` — przełączenie fokusu między lewym a prawym panelem.
+* `⌘=` — otwarcie bieżącego katalogu (lub wnętrza archiwum) z aktywnego panelu w przeciwnym panelu (fokus pozostaje w aktywnym panelu).
 * `↑` / `↓` — poruszanie kursorem po liście.
 * `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum `.zip` / `.rar` lub otwarcie pliku domyślną aplikacją macOS.
 * `Backspace` — przejście do katalogu nadrzędnego (`..`), o ile nie jest aktywny szybki filtr.

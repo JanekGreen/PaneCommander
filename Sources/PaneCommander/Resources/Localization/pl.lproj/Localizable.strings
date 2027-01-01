@@ -9,6 +9,7 @@
 "nav.parent_folder" = "Katalog nadrzędny";
 "menu.navigation" = "Nawigacja";
 "menu.nav.switch_pane" = "Przełącz panel (Tab)";
+"menu.nav.sync_opposite_pane" = "Otwórz ten katalog w drugim panelu";
 "menu.nav.edit_path" = "Edytuj ścieżkę";
 "menu.nav.bookmarks" = "Ulubione";
 "menu.nav.add_bookmark" = "Dodaj katalog do ulubionych";

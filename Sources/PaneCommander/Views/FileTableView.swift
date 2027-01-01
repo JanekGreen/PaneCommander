@@ -23,6 +23,7 @@ struct FileTableView: NSViewRepresentable {
     let onBackspace: () -> Void
     let onToggleMark: () -> Void
     let onSwitchPane: () -> Void
+    let onSyncOppositePane: () -> Void
     let onToggleHidden: () -> Void
     let onBecomeActive: () -> Void
     let onQuickFilterAppend: (String) -> Void
@@ -88,6 +89,7 @@ struct FileTableView: NSViewRepresentable {
         tableView.isPaneActive = isActive
         tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isModalOpen && renamingURL == nil
         tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
+        tableView.onSyncOppositePane = { [weak coordinator] in coordinator?.parent.onSyncOppositePane() }
         tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
         tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
         tableView.onBackspace = { [weak coordinator] in coordinator?.parent.onBackspace() }
@@ -539,6 +541,7 @@ final class CommanderTableView: NSTableView {
     private var didAttemptInitialFocus = false
 
     var onSwitchPane: (() -> Void)?
+    var onSyncOppositePane: (() -> Void)?
     var onActivateRow: (() -> Void)?
     var onNavigateParent: (() -> Void)?
     var onBackspace: (() -> Void)?
@@ -617,6 +620,9 @@ final class CommanderTableView: NSTableView {
                 return true
             case "f":
                 onOpenSearch?()
+                return true
+            case "=":
+                onSyncOppositePane?()
                 return true
             default:
                 break

@@ -927,6 +927,30 @@ final class AppState {
         syncQuickLookIfVisible()
     }
 
+    func matchOppositePaneToActive() {
+        let srcTab = pane(activePane).activeTab
+        let dstTab = pane(activePane.opposite).activeTab
+
+        if let archiveLoc = srcTab.archiveLocation {
+            if autoLoadTabs {
+                dstTab.enterArchive(at: archiveLoc.archiveURL, innerPath: archiveLoc.innerPath)
+            } else {
+                dstTab.archiveLocation = archiveLoc
+                dstTab.currentURL = archiveLoc.archiveURL.deletingLastPathComponent().standardizedFileURL
+            }
+        } else {
+            let targetURL = srcTab.currentURL.standardizedFileURL
+            if autoLoadTabs {
+                dstTab.navigate(to: targetURL)
+            } else {
+                dstTab.archiveLocation = nil
+                dstTab.currentURL = targetURL
+            }
+        }
+
+        pane(activePane).requestTableFocus()
+    }
+
     func setActivePane(_ side: PaneSide) {
         if activePane != side {
             activePane = side
