@@ -69,6 +69,11 @@ Builds a `release` (`arm64`) executable, generates the icon if missing, copies `
 ./Scripts/build_app.sh
 ```
 
+> **Tip (persistent macOS Full Disk Access across rebuilds):** By default, the script ad-hoc signs (`-`). If you create a local self-signed Code Signing certificate named `PaneCommander Local` in Keychain Access, the script picks it up automatically so macOS remembers *Full Disk Access* after future rebuilds. You can also pass any signing identity explicitly:
+> ```zsh
+> CODESIGN_IDENTITY="My Cert Name" ./Scripts/build_app.sh
+> ```
+
 Install into `/Applications`:
 
 ```zsh
@@ -262,6 +267,11 @@ Skrypt buduje binarkę `release` (`arm64`), generuje ikonę jeśli jej brakuje, 
 ```zsh
 ./Scripts/build_app.sh
 ```
+
+> **Wskazówka (trwały „Pełny dostęp do dysku” po przebudowaniu):** Domyślnie skrypt podpisuje aplikację ad-hoc (`-`). Jeśli utworzysz w *Dostępie do pęku kluczy* lokalny certyfikat podpisu kodu o nazwie `PaneCommander Local`, skrypt wykryje go automatycznie i macOS zapamięta uprawnienie *Pełny dostęp do dysku* także po kolejnych buildach. Możesz też wskazać dowolną inną tożsamość ręcznie:
+> ```zsh
+> CODESIGN_IDENTITY="Nazwa certyfikatu" ./Scripts/build_app.sh
+> ```
 
 Instalacja do `/Applications`:
 

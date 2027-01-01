@@ -123,14 +123,23 @@ if [[ -d "${RESOURCE_BUNDLE}" ]]; then
     cp -R "${RESOURCE_BUNDLE}" "${RESOURCES_DIR}/PaneCommander_PaneCommander.bundle"
 fi
 
-echo "==> Ad-hoc code signing bundle"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "${SIGN_IDENTITY}" ]]; then
+    if /usr/bin/security find-identity -v -p codesigning 2>/dev/null | grep -Fq '"PaneCommander Local"'; then
+        SIGN_IDENTITY="PaneCommander Local"
+    else
+        SIGN_IDENTITY="-"
+    fi
+fi
+
+echo "==> Code signing bundle (identity: ${SIGN_IDENTITY})"
 if [[ -f "${RESOURCES_DIR}/bin/unar" ]]; then
-    /usr/bin/codesign --force --sign - "${RESOURCES_DIR}/bin/unar"
+    /usr/bin/codesign --force --sign "${SIGN_IDENTITY}" "${RESOURCES_DIR}/bin/unar"
 fi
 if [[ -f "${RESOURCES_DIR}/bin/lsar" ]]; then
-    /usr/bin/codesign --force --sign - "${RESOURCES_DIR}/bin/lsar"
+    /usr/bin/codesign --force --sign "${SIGN_IDENTITY}" "${RESOURCES_DIR}/bin/lsar"
 fi
-/usr/bin/codesign --force --sign - "${APP_BUNDLE}"
+/usr/bin/codesign --force --sign "${SIGN_IDENTITY}" "${APP_BUNDLE}"
 
 echo "==> Validating bundle"
 /usr/bin/plutil -lint "${CONTENTS_DIR}/Info.plist"
