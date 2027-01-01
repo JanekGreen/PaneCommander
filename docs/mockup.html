@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaneCommander — Mockup v3 (Final)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #121214;
+      --foreground: #f4f4f5;
+      --card: #1c1c1f;
+      --border: rgba(255, 255, 255, 0.12);
+      --muted-foreground: #a1a1aa;
+      --primary: #0a84ff;
+      --primary-foreground: #ffffff;
+    }
+
+    .mac-window[data-mac-theme="dark"] {
+      --mac-bg: #1c1c1e;
+      --mac-titlebar: #262629;
+      --mac-pane: #1e1e20;
+      --mac-pane-inactive: #19191b;
+      --mac-header: #252528;
+      --mac-border: rgba(255, 255, 255, 0.10);
+      --mac-border-strong: rgba(255, 255, 255, 0.16);
+      --mac-text: #f5f5f7;
+      --mac-text-muted: #98989d;
+      --mac-text-subtle: #6e6e73;
+      --mac-hover: rgba(255, 255, 255, 0.06);
+      --mac-cursor-active: #0a84ff;
+      --mac-cursor-active-text: #ffffff;
+      --mac-cursor-inactive: rgba(255, 255, 255, 0.11);
+      --mac-marked: #ff9f0a;
+      --mac-marked-bg: rgba(255, 159, 10, 0.12);
+      --mac-tab-active: #2c2c2e;
+      --mac-tab-inactive: transparent;
+      --mac-kbd-bg: rgba(255, 255, 255, 0.08);
+      --mac-sheet: #242426;
+      --mac-sheet-elevated: #2e2e32;
+      --mac-accent: #0a84ff;
+      --mac-accent-soft: rgba(10, 132, 255, 0.16);
+      --mac-danger: #ff453a;
+      --mac-success: #30d158;
+      --mac-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.12);
+    }
+
+    .mac-window[data-mac-theme="light"] {
+      --mac-bg: #f5f5f7;
+      --mac-titlebar: #ececee;
+      --mac-pane: #ffffff;
+      --mac-pane-inactive: #fafafa;
+      --mac-header: #f4f4f6;
+      --mac-border: rgba(0, 0, 0, 0.09);
+      --mac-border-strong: rgba(0, 0, 0, 0.15);
+      --mac-text: #1d1d1f;
+      --mac-text-muted: #6e6e73;
+      --mac-text-subtle: #8e8e93;
+      --mac-hover: rgba(0, 0, 0, 0.045);
+      --mac-cursor-active: #007aff;
+      --mac-cursor-active-text: #ffffff;
+      --mac-cursor-inactive: rgba(0, 0, 0, 0.08);
+      --mac-marked: #d97706;
+      --mac-marked-bg: rgba(217, 119, 6, 0.10);
+      --mac-tab-active: #ffffff;
+      --mac-tab-inactive: transparent;
+      --mac-kbd-bg: rgba(0, 0, 0, 0.06);
+      --mac-sheet: #ffffff;
+      --mac-sheet-elevated: #f3f3f5;
+      --mac-accent: #007aff;
+      --mac-accent-soft: rgba(0, 122, 255, 0.12);
+      --mac-danger: #ff3b30;
+      --mac-success: #28cd41;
+      --mac-shadow: 0 20px 50px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0,0,0,0.10);
+    }
+
+    .mac-window {
+      background: var(--mac-bg);
+      color: var(--mac-text);
+      box-shadow: var(--mac-shadow);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    }
+
+    .mac-mono {
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mac-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .mac-scroll::-webkit-scrollbar-track { background: transparent; }
+    .mac-scroll::-webkit-scrollbar-thumb {
+      background: var(--mac-border-strong);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-3 sm:p-5">
+  <div class="max-w-[1440px] mx-auto space-y-3">
+    <!-- Top preview bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted-foreground)]">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold text-[var(--foreground)] text-sm">PaneCommander — Mockup v3 (Final)</span>
+        <span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)]">5 sortowalnych kolumn (+Utworzono) · Ulubione ⌘D · Spotlight ⌘F</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
+          <button id="themeLightBtn" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Jasny</button>
+          <button id="themeDarkBtn" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Ciemny</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- macOS Application Window -->
+    <div id="macWindow" data-mac-theme="dark" tabindex="0"
+         class="mac-window relative rounded-xl overflow-hidden outline-none select-none flex flex-col"
+         style="height: 700px;">
+
+      <!-- Unified Minimalist Titlebar -->
+      <header class="h-10 px-3.5 flex items-center justify-between gap-2 shrink-0"
+              style="background: var(--mac-titlebar); border-bottom: 1px solid var(--mac-border);">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2 mr-2">
+            <span class="w-3 h-3 rounded-full inline-block" style="background:#ff5f57;"></span>
+            <span class="w-3 h-3 rounded-full inline-block" style="background:#febc2e;"></span>
+            <span class="w-3 h-3 rounded-full inline-block" style="background:#28c840;"></span>
+          </div>
+          <span class="text-xs font-medium tracking-tight truncate" style="color: var(--mac-text-muted);">
+            PaneCommander
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="queueBtn"
+                  class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition"
+                  style="background: var(--mac-kbd-bg); color: var(--mac-text);"
+                  title="Kolejka operacji w tle">
+            <span id="queueDot" class="w-2 h-2 rounded-full animate-pulse" style="background: var(--mac-accent);"></span>
+            <span id="queueBtnLabel" class="mac-mono">1 w tle</span>
+          </button>
+
+          <button id="bookmarksBtn"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition hover:opacity-90"
+                  style="background: var(--mac-kbd-bg); color: var(--mac-text);"
+                  title="Ulubione katalogi (⌘D)">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" style="color: var(--mac-marked);">
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.967a1 1 0 00.95.69h4.173c.969 0 1.371 1.24.588 1.81l-3.376 2.453a1 1 0 00-.364 1.118l1.287 3.966c.3.922-.755 1.688-1.54 1.118l-3.377-2.453a1 1 0 00-1.175 0l-3.377 2.453c-.784.57-1.838-.196-1.539-1.118l1.287-3.966a1 1 0 00-.364-1.118L2.05 9.394c-.783-.57-.38-1.81.588-1.81h4.173a1 1 0 00.95-.69l1.288-3.967z"/>
+            </svg>
+            <span>Ulubione</span>
+            <span class="mac-mono text-xs opacity-60">⌘D</span>
+          </button>
+
+          <button id="searchBtn"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition hover:opacity-90"
+                  style="background: var(--mac-kbd-bg); color: var(--mac-text);"
+                  title="Szukaj przez Spotlight w bieżącym katalogu (⌘F)">
+            <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="9" cy="9" r="5.5"></circle>
+              <path d="M13.5 13.5L17 17" stroke-linecap="round"></path>
+            </svg>
+            <span>Szukaj</span>
+            <span class="mac-mono text-xs opacity-60">⌘F</span>
+          </button>
+
+          <button id="hiddenBtn"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition"
+                  style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);"
+                  title="Pokaż/ukryj pliki ukryte (⌘.)">
+            <span class="mac-mono font-semibold">.dotfiles</span>
+            <span class="mac-mono text-xs opacity-60">⌘.</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dual-Pane Workspace -->
+      <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0" style="background: var(--mac-border); gap: 1px;">
+        <section id="pane-left" class="flex flex-col min-h-0 min-w-0 relative"></section>
+        <section id="pane-right" class="flex flex-col min-h-0 min-w-0 relative"></section>
+      </div>
+
+      <!-- Bottom TC-Style Function Key Bar -->
+      <footer class="h-9 px-2 flex items-center justify-between gap-1 shrink-0 overflow-x-auto"
+              style="background: var(--mac-titlebar); border-top: 1px solid var(--mac-border);">
+        <div class="flex items-center gap-1 flex-1 min-w-max">
+          <button data-fn="F3" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F3</span>
+            <span>Podgląd</span>
+          </button>
+          <button data-fn="F5" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F5</span>
+            <span>Kopiuj</span>
+          </button>
+          <button data-fn="F6" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F6</span>
+            <span>Przenieś</span>
+          </button>
+          <button data-fn="F7" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F7</span>
+            <span>Nowy folder</span>
+          </button>
+          <button data-fn="F8" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F8</span>
+            <span>Usuń</span>
+          </button>
+          <button data-fn="F12" class="fn-btn flex-1 flex items-center justify-center gap-1.5 h-7 px-2 rounded-md text-xs transition">
+            <span class="mac-mono px-1.5 py-0.5 rounded text-xs font-medium" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">F12</span>
+            <span>Terminal</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Bookmarks Popover (Szukaj / Organizuj) -->
+      <div id="bookmarksPopover" class="hidden absolute top-11 right-4 sm:right-28 w-[340px] sm:w-[370px] rounded-xl overflow-hidden z-30 flex flex-col"
+           style="background: var(--mac-sheet); border: 1px solid var(--mac-border-strong); box-shadow: 0 22px 54px rgba(0,0,0,0.48); max-height: 520px;">
+        <div class="grid grid-cols-2 shrink-0" style="border-bottom: 1px solid var(--mac-border);">
+          <button id="bmTabSearch" class="py-2.5 text-xs font-semibold text-center relative transition">
+            Szukaj
+            <span id="bmTabSearchBar" class="absolute bottom-0 left-0 right-0 h-0.5" style="background: var(--mac-accent);"></span>
+          </button>
+          <button id="bmTabOrganize" class="py-2.5 text-xs font-semibold text-center relative transition">
+            Organizuj
+            <span id="bmTabOrganizeBar" class="hidden absolute bottom-0 left-0 right-0 h-0.5" style="background: var(--mac-accent);"></span>
+          </button>
+        </div>
+
+        <div id="bmSearchView" class="flex flex-col min-h-0 flex-1">
+          <div class="px-3.5 py-2.5 flex items-center gap-2.5 shrink-0" style="border-bottom: 1px solid var(--mac-border);">
+            <svg class="w-4 h-4 shrink-0 opacity-60" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="9" cy="9" r="5.5"></circle>
+              <path d="M13.5 13.5L17 17" stroke-linecap="round"></path>
+            </svg>
+            <input id="bmFilterInput" type="text" placeholder="Filtruj ulubione foldery..."
+                   class="flex-1 bg-transparent text-xs outline-none" style="color: var(--mac-text);" />
+            <span class="mac-mono text-xs shrink-0" style="color: var(--mac-text-subtle);">⌘D</span>
+          </div>
+          <div id="bmSearchList" class="overflow-y-auto mac-scroll flex-1 py-2"></div>
+          <div class="px-3.5 py-2 flex items-center justify-between text-xs shrink-0"
+               style="border-top: 1px solid var(--mac-border); color: var(--mac-text-subtle); background: var(--mac-header);">
+            <span><kbd class="mac-mono">Enter</kbd> otwórz / przełącz</span>
+            <span><kbd class="mac-mono">⌘Enter</kbd> nowa karta</span>
+          </div>
+        </div>
+
+        <div id="bmOrganizeView" class="hidden flex-col min-h-0 flex-1">
+          <div class="p-3 shrink-0" style="border-bottom: 1px solid var(--mac-border);">
+            <button id="addCurrentBmBtn"
+                    class="w-full py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 text-white transition hover:opacity-95"
+                    style="background: var(--mac-accent);">
+              <span>+ Dodaj bieżący katalog</span>
+              <span id="addCurrentBmLabel" class="mac-mono opacity-85 truncate max-w-[140px]"></span>
+            </button>
+          </div>
+          <div id="bmOrganizeList" class="overflow-y-auto mac-scroll flex-1 p-2 space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- Background Queue Popover -->
+      <div id="queuePopover" class="hidden absolute top-11 right-56 w-80 rounded-xl p-3 z-30"
+           style="background: var(--mac-sheet); border: 1px solid var(--mac-border-strong); box-shadow: 0 16px 40px rgba(0,0,0,0.35);">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold">Kolejka operacji w tle</span>
+          <button id="clearQueueBtn" class="text-xs" style="color: var(--mac-text-muted);">Wyczyść ukończone</button>
+        </div>
+        <div id="queueList" class="space-y-2 max-h-56 overflow-y-auto mac-scroll"></div>
+      </div>
+
+      <!-- Modal Backdrop -->
+      <div id="modalBackdrop" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4"
+           style="background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);">
+        <div id="modalCard" class="w-full max-w-lg rounded-xl overflow-hidden"
+             style="background: var(--mac-sheet); border: 1px solid var(--mac-border-strong); box-shadow: 0 24px 60px rgba(0,0,0,0.45);">
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div id="toast" class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2"
+           style="background: var(--mac-sheet); border: 1px solid var(--mac-border-strong); box-shadow: 0 10px 30px rgba(0,0,0,0.35);">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const initialFS = {
+      '/Users/pawel': [
+        { name: '.zshrc', ext: '', type: 'file', hidden: true, size: 2140, created: '2025-04-12 09:00', modified: '2026-12-28 19:14', content: 'export PATH="$HOME/.local/bin:$PATH"\nalias ll="ls -la"' },
+        { name: '.gitconfig', ext: '', type: 'file', hidden: true, size: 482, created: '2025-04-12 09:05', modified: '2026-11-15 10:02', content: '[user]\n  name = Pawel\n  email = pawel@local' },
+        { name: 'Projects', ext: '', type: 'folder', size: null, created: '2025-05-01 10:00', modified: '2027-01-01 14:10' },
+        { name: 'Downloads', ext: '', type: 'folder', size: null, created: '2025-04-12 08:30', modified: '2027-01-01 13:45' },
+        { name: 'Documents', ext: '', type: 'folder', size: null, created: '2025-04-12 08:30', modified: '2026-12-30 18:20' },
+        { name: 'Desktop', ext: '', type: 'folder', size: null, created: '2025-04-12 08:30', modified: '2026-12-29 09:15' },
+      ],
+      '/Users/pawel/Projects': [
+        { name: '.DS_Store', ext: '', type: 'file', hidden: true, size: 6148, created: '2026-01-10 12:00', modified: '2027-01-01 12:00', content: '(Binary macOS metadata)' },
+        { name: 'fileExplorer', ext: '', type: 'folder', size: null, created: '2027-01-01 14:12', modified: '2027-01-01 15:40' },
+        { name: 'swift-benchmark', ext: '', type: 'folder', size: null, created: '2026-11-04 11:20', modified: '2026-12-21 16:40' },
+        { name: 'notes.md', ext: 'md', type: 'file', size: 4820, created: '2026-12-29 08:15', modified: '2027-01-01 11:30', content: '# Pomysły na FileExplorer\n\n- Dwa panele jak w Total Commander\n- Natywny SwiftUI + AppKit' },
+        { name: 'release-v1.0.zip', ext: 'zip', type: 'archive', size: 18420100, created: '2026-12-27 21:05', modified: '2026-12-27 21:05' },
+      ],
+      '/Users/pawel/Projects/fileExplorer': [
+        { name: '.git', ext: '', type: 'folder', hidden: true, size: null, created: '2027-01-01 14:12', modified: '2027-01-01 14:12' },
+        { name: '.gitignore', ext: '', type: 'file', hidden: true, size: 318, created: '2027-01-01 14:12', modified: '2027-01-01 14:12', content: '.DS_Store\n.build/\nDerivedData/' },
+        { name: 'Sources', ext: '', type: 'folder', size: null, created: '2027-01-01 14:15', modified: '2027-01-01 14:20' },
+        { name: 'docs', ext: '', type: 'folder', size: null, created: '2027-01-01 15:43', modified: '2027-01-01 15:43' },
+        { name: 'Package.swift', ext: 'swift', type: 'file', size: 1240, created: '2027-01-01 14:14', modified: '2027-01-01 14:15', content: '// swift-tools-version: 6.0\nimport PackageDescription' },
+        { name: 'README.md', ext: 'md', type: 'file', size: 2150, created: '2027-01-01 14:13', modified: '2027-01-01 14:14', content: '# PaneCommander\n\nMinimalistyczny eksplorator plików dla macOS Apple Silicon.' },
+        { name: 'assets-bundle.zip', ext: 'zip', type: 'archive', size: 4210800, created: '2026-12-30 19:10', modified: '2027-01-01 13:50' },
+      ],
+      '/Users/pawel/Projects/fileExplorer/docs': [
+        { name: 'spec.md', ext: 'md', type: 'file', size: 6820, created: '2027-01-01 15:43', modified: '2027-01-01 15:43', content: '# Specyfikacja funkcjonalna — PaneCommander' },
+        { name: 'plan.md', ext: 'md', type: 'file', size: 5910, created: '2027-01-01 15:43', modified: '2027-01-01 15:43', content: '# Plan implementacji — Swift + SwiftUI' },
+        { name: 'mockup.html', ext: 'html', type: 'file', size: 26400, created: '2027-01-01 14:27', modified: '2027-01-01 15:43', content: '<!-- Finalny mockup v3 -->' },
+      ],
+      '/Users/pawel/Projects/fileExplorer/Sources': [
+        { name: 'App.swift', ext: 'swift', type: 'file', size: 1840, created: '2027-01-01 14:16', modified: '2027-01-01 14:18', content: 'import SwiftUI\n@main struct PaneCommanderApp: App { ... }' },
+        { name: 'FileListView.swift', ext: 'swift', type: 'file', size: 6420, created: '2027-01-01 14:17', modified: '2027-01-01 14:20', content: 'import AppKit\n// NSViewRepresentable wrapping NSTableView' },
+        { name: 'SpotlightSearch.swift', ext: 'swift', type: 'file', size: 4120, created: '2027-01-01 15:04', modified: '2027-01-01 15:05', content: 'final class SpotlightSearchEngine {\n  private let query = NSMetadataQuery()\n}' },
+      ],
+      '/Users/pawel/Projects/swift-benchmark': [
+        { name: 'Benchmarks.swift', ext: 'swift', type: 'file', size: 3200, created: '2026-11-04 11:25', modified: '2026-12-21 16:38', content: '// Directory enumeration benchmark' },
+      ],
+      '/Users/pawel/Projects/release-v1.0.zip': [
+        { name: 'PaneCommander.app', ext: 'app', type: 'folder', size: 14200000, created: '2026-12-27 21:00', modified: '2026-12-27 21:04' },
+        { name: 'CHANGELOG.txt', ext: 'txt', type: 'file', size: 1520, created: '2026-12-27 20:55', modified: '2026-12-27 21:02', content: 'v1.0.0 — Apple Silicon native' },
+      ],
+      '/Users/pawel/Projects/fileExplorer/assets-bundle.zip': [
+        { name: 'AppIcon.icns', ext: 'icns', type: 'file', size: 1820000, created: '2026-12-30 19:00', modified: '2027-01-01 13:48', content: '(macOS App Icon)' },
+        { name: 'colors.json', ext: 'json', type: 'file', size: 840, created: '2026-12-30 19:02', modified: '2027-01-01 13:49', content: '{ "accent": "#0A84FF" }' },
+      ],
+      '/Users/pawel/Downloads': [
+        { name: '.localized', ext: '', type: 'file', hidden: true, size: 0, created: '2025-04-12 08:30', modified: '2026-10-01 08:00', content: '' },
+        { name: 'macOS-Design-Guidelines.pdf', ext: 'pdf', type: 'file', size: 12840000, created: '2026-12-18 09:10', modified: '2027-01-01 13:40', content: '[Podgląd PDF] Apple HIG' },
+        { name: 'screenshot-finder.png', ext: 'png', type: 'file', size: 1450200, created: '2027-01-01 12:12', modified: '2027-01-01 12:12', content: '[Obraz PNG 2560×1600]' },
+        { name: 'backup-2026.zip', ext: 'zip', type: 'archive', size: 248900000, created: '2026-12-31 23:05', modified: '2026-12-31 23:10' },
+        { name: 'invoice_december.pdf', ext: 'pdf', type: 'file', size: 312400, created: '2026-12-28 11:04', modified: '2026-12-28 11:04', content: '[Podgląd PDF] Faktura VAT' },
+      ],
+      '/Users/pawel/Downloads/backup-2026.zip': [
+        { name: 'manifest.json', ext: 'json', type: 'file', size: 1204, created: '2026-12-31 23:05', modified: '2026-12-31 23:09', content: '{ "files": 412 }' },
+      ],
+      '/Users/pawel/Documents': [
+        { name: 'Umowy', ext: '', type: 'folder', size: null, created: '2025-09-01 12:00', modified: '2026-12-10 10:15' },
+        { name: 'roadmap-2027.md', ext: 'md', type: 'file', size: 3290, created: '2026-12-15 17:40', modified: '2026-12-30 18:20', content: '# Roadmap 2027' },
+        { name: 'budzet.xlsx', ext: 'xlsx', type: 'file', size: 84200, created: '2026-01-03 10:00', modified: '2026-12-29 20:00', content: '[Arkusz kalkulacyjny]' },
+      ],
+      '/Users/pawel/Desktop': [
+        { name: 'todo.txt', ext: 'txt', type: 'file', size: 420, created: '2026-12-29 09:00', modified: '2026-12-29 09:15', content: '- Mockup v3\n- Specyfikacja\n- Plan SwiftUI' },
+      ],
+    };
+
+    const state = {
+      fs: JSON.parse(JSON.stringify(initialFS)),
+      activePane: 'left',
+      showHidden: false,
+      searchMode: 'spotlight',
+      bookmarksUI: { open: false, tab: 'search', query: '', cursor: 0, recentExpanded: true },
+      bookmarks: [
+        { label: 'fileExplorer', path: '/Users/pawel/Projects/fileExplorer' },
+        { label: 'Projects', path: '/Users/pawel/Projects' },
+        { label: 'Downloads', path: '/Users/pawel/Downloads' },
+        { label: 'Documents', path: '/Users/pawel/Documents' },
+        { label: 'Desktop', path: '/Users/pawel/Desktop' },
+        { label: 'Home (~)', path: '/Users/pawel' },
+      ],
+      recentFolders: [
+        { label: 'docs', path: '/Users/pawel/Projects/fileExplorer/docs', ago: '1 min temu' },
+        { label: 'Sources', path: '/Users/pawel/Projects/fileExplorer/Sources', ago: '5 min temu' },
+      ],
+      queue: [],
+      panes: {
+        left: {
+          activeTab: 0, editingPath: false, filter: '',
+          tabs: [
+            { path: '/Users/pawel/Projects/fileExplorer', cursor: 1, marked: new Set(), sortBy: 'name', sortDir: 'asc' },
+            { path: '/Users/pawel/Projects', cursor: 0, marked: new Set(), sortBy: 'created', sortDir: 'desc' },
+          ],
+        },
+        right: {
+          activeTab: 0, editingPath: false, filter: '',
+          tabs: [
+            { path: '/Users/pawel/Downloads', cursor: 1, marked: new Set(), sortBy: 'created', sortDir: 'desc' },
+            { path: '/Users/pawel/Documents', cursor: 0, marked: new Set(), sortBy: 'name', sortDir: 'asc' },
+          ],
+        },
+      },
+    };
+
+    function formatSize(bytes, type) {
+      if (type === 'folder') return '<DIR>';
+      if (bytes === null || bytes === undefined) return '—';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+    function getParentPath(path) {
+      if (path === '/Users/pawel') return null;
+      const idx = path.lastIndexOf('/');
+      return idx > 0 ? path.slice(0, idx) : '/Users/pawel';
+    }
+    function getBaseName(path) { return path === '/Users/pawel' ? '~' : (path.split('/').pop() || '/'); }
+    function shortPath(path) { return path.replace('/Users/pawel', '~'); }
+    function isInsideArchive(path) { return path.includes('.zip'); }
+    function getTab(side) { return state.panes[side].tabs[state.panes[side].activeTab]; }
+
+    function getVisibleEntries(side) {
+      const p = state.panes[side], tab = getTab(side);
+      const raw = state.fs[tab.path] || [];
+      let items = raw.filter(item => state.showHidden || !item.hidden);
+      if (p.filter.trim()) {
+        const q = p.filter.trim().toLowerCase();
+        items = items.filter(item => item.name.toLowerCase().includes(q));
+      }
+      const dir = tab.sortDir === 'asc' ? 1 : -1;
+      items.sort((a, b) => {
+        if (a.type === 'folder' && b.type !== 'folder') return -1;
+        if (a.type !== 'folder' && b.type === 'folder') return 1;
+        if (tab.sortBy === 'name') return a.name.localeCompare(b.name) * dir;
+        if (tab.sortBy === 'ext') return (a.ext || '').localeCompare(b.ext || '') * dir;
+        if (tab.sortBy === 'size') return ((a.size || 0) - (b.size || 0)) * dir;
+        if (tab.sortBy === 'created') return (a.created || '').localeCompare(b.created || '') * dir;
+        if (tab.sortBy === 'modified') return (a.modified || '').localeCompare(b.modified || '') * dir;
+        return 0;
+      });
+      const list = [];
+      if (getParentPath(tab.path)) list.push({ name: '..', ext: '', type: 'parent', size: null, created: '', modified: '' });
+      return list.concat(items);
+    }
+
+    function itemIcon(item) {
+      if (item.type === 'parent') return `<svg class="w-4 h-4 shrink-0 opacity-70" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5L4 10l5 5M4 10h12" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      if (item.type === 'folder') return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="#5ac8fa"><path d="M2 5.5A1.5 1.5 0 013.5 4h4.172a1.5 1.5 0 011.06.44l1.122 1.12a1.5 1.5 0 001.06.44H16.5A1.5 1.5 0 0118 7.5v7A1.5 1.5 0 0116.5 16h-13A1.5 1.5 0 012 14.5v-9z"/></svg>`;
+      if (item.type === 'archive') return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="#ff9f0a"><path d="M4 3.5A1.5 1.5 0 015.5 2h9A1.5 1.5 0 0116 3.5v13a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 014 16.5v-13zm5 1v2h2v-2H9zm0 3v2h2v-2H9zm0 3v2.5h2V10.5H9z"/></svg>`;
+      return `<svg class="w-4 h-4 shrink-0 opacity-75" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5.5 2.5h5.75L15.5 6.75v10.75a1 1 0 01-1 1h-9a1 1 0 01-1-1v-14a1 1 0 011-1z"/><path d="M11 2.5v4.5h4.5"/></svg>`;
+    }
+
+    function showToast(html) {
+      const el = document.getElementById('toast');
+      el.innerHTML = html; el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function pushRecent(path) {
+      state.recentFolders = state.recentFolders.filter(r => r.path !== path);
+      state.recentFolders.unshift({ label: getBaseName(path), path, ago: 'przed chwilą' });
+      state.recentFolders = state.recentFolders.slice(0, 6);
+    }
+
+    function openBookmarkPath(path, forceNewTab = false) {
+      const side = state.activePane, pane = state.panes[side];
+      const existingIdx = pane.tabs.findIndex(t => t.path === path);
+      if (existingIdx !== -1 && !forceNewTab) {
+        pane.activeTab = existingIdx; closeBookmarksPopover();
+        showToast(`Przełączono na otwartą kartę: <strong>${getBaseName(path)}</strong>`);
+        render(); return;
+      }
+      if (forceNewTab) {
+        pane.tabs.push({ path, cursor: 0, marked: new Set(), sortBy: 'name', sortDir: 'asc' });
+        pane.activeTab = pane.tabs.length - 1; pushRecent(path); closeBookmarksPopover();
+        showToast(`Otwarto w nowej karcie: <strong>${getBaseName(path)}</strong>`);
+        render(); return;
+      }
+      closeBookmarksPopover();
+      navigateTo(side, path);
+    }
+
+    function getFilteredBookmarkItems() {
+      const q = state.bookmarksUI.query.trim().toLowerCase();
+      const activePaneTabs = state.panes[state.activePane].tabs;
+      const favs = state.bookmarks
+        .filter(b => !q || b.label.toLowerCase().includes(q) || b.path.toLowerCase().includes(q))
+        .map(b => ({ ...b, kind: 'bookmark', openTabIdx: activePaneTabs.findIndex(t => t.path === b.path) }));
+      const recents = state.recentFolders
+        .filter(r => !state.bookmarks.some(b => b.path === r.path))
+        .filter(r => !q || r.label.toLowerCase().includes(q) || r.path.toLowerCase().includes(q))
+        .map(r => ({ ...r, kind: 'recent', openTabIdx: activePaneTabs.findIndex(t => t.path === r.path) }));
+      return { favs, recents };
+    }
+
+    function openBookmarksPopover(defaultTab = 'search') {
+      document.getElementById('queuePopover').classList.add('hidden');
+      state.bookmarksUI.open = true; state.bookmarksUI.tab = defaultTab;
+      state.bookmarksUI.query = ''; state.bookmarksUI.cursor = 0;
+      document.getElementById('bookmarksPopover').classList.remove('hidden');
+      const input = document.getElementById('bmFilterInput'); input.value = '';
+      renderBookmarksPopover();
+      if (defaultTab === 'search') setTimeout(() => input.focus(), 10);
+    }
+
+    function closeBookmarksPopover() {
+      state.bookmarksUI.open = false;
+      document.getElementById('bookmarksPopover').classList.add('hidden');
+      document.getElementById('macWindow').focus();
+    }
+
+    function renderBookmarksPopover() {
+      const isSearch = state.bookmarksUI.tab === 'search';
+      document.getElementById('bmSearchView').classList.toggle('hidden', !isSearch);
+      document.getElementById('bmSearchView').classList.toggle('flex', isSearch);
+      document.getElementById('bmOrganizeView').classList.toggle('hidden', isSearch);
+      document.getElementById('bmOrganizeView').classList.toggle('flex', !isSearch);
+      document.getElementById('bmTabSearch').style.color = isSearch ? 'var(--mac-accent)' : 'var(--mac-text-muted)';
+      document.getElementById('bmTabOrganize').style.color = !isSearch ? 'var(--mac-accent)' : 'var(--mac-text-muted)';
+      document.getElementById('bmTabSearchBar').classList.toggle('hidden', !isSearch);
+      document.getElementById('bmTabOrganizeBar').classList.toggle('hidden', isSearch);
+
+      if (isSearch) {
+        const { favs, recents } = getFilteredBookmarkItems();
+        const selectable = favs.concat(state.bookmarksUI.recentExpanded ? recents : []);
+        if (state.bookmarksUI.cursor >= selectable.length) state.bookmarksUI.cursor = Math.max(0, selectable.length - 1);
+        const listEl = document.getElementById('bmSearchList');
+        let flatIdx = 0;
+        const renderRow = (item) => {
+          const idx = flatIdx++, isSelected = idx === state.bookmarksUI.cursor;
+          const isOpen = item.openTabIdx !== -1;
+          const isCurrentTab = isOpen && item.openTabIdx === state.panes[state.activePane].activeTab;
+          return `
+            <button data-bm-select="${item.path}" data-flat-idx="${idx}"
+                    class="bm-row w-full px-3.5 py-2 flex items-center gap-3 text-left transition"
+                    style="background: ${isSelected ? 'var(--mac-hover)' : 'transparent'};">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                   style="background: ${isOpen ? 'var(--mac-accent-soft)' : 'var(--mac-sheet-elevated)'};">
+                <svg class="w-4 h-4" viewBox="0 0 20 20" fill="${item.kind === 'bookmark' ? '#5ac8fa' : 'var(--mac-text-muted)'}">
+                  <path d="M2 5.5A1.5 1.5 0 013.5 4h4.172a1.5 1.5 0 011.06.44l1.122 1.12a1.5 1.5 0 001.06.44H16.5A1.5 1.5 0 0118 7.5v7A1.5 1.5 0 0116.5 16h-13A1.5 1.5 0 012 14.5v-9z"/>
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold truncate" style="color: var(--mac-text);">${item.label}</span>
+                  ${isOpen ? `<span class="px-1.5 py-0.5 rounded text-xs font-medium shrink-0" style="background: var(--mac-accent-soft); color: var(--mac-accent);">${isCurrentTab ? 'Aktywna karta' : `Karta #${item.openTabIdx + 1}`}</span>` : ''}
+                </div>
+                <div class="text-xs truncate mac-mono mt-0.5" style="color: var(--mac-text-muted);">${shortPath(item.path)}${item.ago ? ` · ${item.ago}` : ''}</div>
+              </div>
+              ${isOpen ? `<span class="text-xs shrink-0 opacity-75" style="color: var(--mac-accent);">↵</span>` : ''}
+            </button>
+          `;
+        };
+        let html = `<div class="px-3.5 py-1.5 text-xs font-semibold" style="color: var(--mac-text-muted);">Ulubione foldery (${favs.length})</div>`;
+        html += favs.length === 0 ? `<div class="px-3.5 py-3 text-xs" style="color: var(--mac-text-subtle);">Brak pasujących ulubionych</div>` : favs.map(renderRow).join('');
+        if (recents.length > 0) {
+          html += `
+            <div class="mt-2 pt-2" style="border-top: 1px solid var(--mac-border);">
+              <button id="toggleRecentBtn" class="w-full px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold" style="color: var(--mac-text-muted);">
+                <span>Ostatnio odwiedzane</span><span>${state.bookmarksUI.recentExpanded ? '⌃' : '⌄'}</span>
+              </button>
+              ${state.bookmarksUI.recentExpanded ? recents.map(renderRow).join('') : ''}
+            </div>
+          `;
+        }
+        listEl.innerHTML = html;
+        listEl.querySelectorAll('.bm-row').forEach(row => {
+          row.onmouseenter = () => {
+            state.bookmarksUI.cursor = Number(row.dataset.flatIdx);
+            listEl.querySelectorAll('.bm-row').forEach(r => r.style.background = 'transparent');
+            row.style.background = 'var(--mac-hover)';
+          };
+          row.onclick = (e) => openBookmarkPath(row.dataset.bmSelect, e.metaKey || e.ctrlKey);
+        });
+        const toggleBtn = document.getElementById('toggleRecentBtn');
+        if (toggleBtn) toggleBtn.onclick = () => { state.bookmarksUI.recentExpanded = !state.bookmarksUI.recentExpanded; renderBookmarksPopover(); };
+      } else {
+        const currentPath = getTab(state.activePane).path;
+        document.getElementById('addCurrentBmLabel').textContent = `(${getBaseName(currentPath)})`;
+        const orgList = document.getElementById('bmOrganizeList');
+        orgList.innerHTML = state.bookmarks.map((b, idx) => `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs" style="background: var(--mac-pane); border: 1px solid var(--mac-border);">
+            <div class="min-w-0">
+              <div class="font-semibold truncate">${b.label}</div>
+              <div class="mac-mono truncate text-xs" style="color: var(--mac-text-muted);">${shortPath(b.path)}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-bm-up="${idx}" class="bm-up w-6 h-6 rounded flex items-center justify-center" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">↑</button>
+              <button data-bm-down="${idx}" class="bm-down w-6 h-6 rounded flex items-center justify-center" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">↓</button>
+              <button data-bm-del="${idx}" class="bm-del w-6 h-6 rounded flex items-center justify-center hover:text-red-400" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">×</button>
+            </div>
+          </div>
+        `).join('');
+        orgList.querySelectorAll('.bm-up').forEach(btn => btn.onclick = () => { const i = Number(btn.dataset.bmUp); if (i > 0) { [state.bookmarks[i - 1], state.bookmarks[i]] = [state.bookmarks[i], state.bookmarks[i - 1]]; renderBookmarksPopover(); } });
+        orgList.querySelectorAll('.bm-down').forEach(btn => btn.onclick = () => { const i = Number(btn.dataset.bmDown); if (i < state.bookmarks.length - 1) { [state.bookmarks[i + 1], state.bookmarks[i]] = [state.bookmarks[i], state.bookmarks[i + 1]]; renderBookmarksPopover(); } });
+        orgList.querySelectorAll('.bm-del').forEach(btn => btn.onclick = () => { const i = Number(btn.dataset.bmDel); const removed = state.bookmarks.splice(i, 1)[0]; showToast(`Usunięto z ulubionych: <strong>${removed.label}</strong>`); renderBookmarksPopover(); });
+      }
+    }
+
+    function render() { renderPane('left'); renderPane('right'); renderHeaderControls(); }
+
+    function renderHeaderControls() {
+      const hiddenBtn = document.getElementById('hiddenBtn');
+      hiddenBtn.style.color = state.showHidden ? 'var(--mac-accent)' : 'var(--mac-text-muted)';
+      hiddenBtn.style.border = state.showHidden ? '1px solid var(--mac-accent)' : '1px solid transparent';
+      const queueBtn = document.getElementById('queueBtn');
+      const queueLabel = document.getElementById('queueBtnLabel');
+      const queueDot = document.getElementById('queueDot');
+      if (state.queue.length > 0) {
+        const running = state.queue.filter(q => q.progress < 100).length;
+        queueBtn.classList.remove('hidden'); queueBtn.classList.add('flex');
+        queueLabel.textContent = running > 0 ? `${running} w tle` : `${state.queue.length} ukończ.`;
+        queueDot.style.background = running > 0 ? 'var(--mac-accent)' : 'var(--mac-success)';
+        queueDot.classList.toggle('animate-pulse', running > 0);
+      } else { queueBtn.classList.add('hidden'); queueBtn.classList.remove('flex'); }
+      renderQueuePopover();
+    }
+
+    function renderPane(side) {
+      const container = document.getElementById(`pane-${side}`);
+      const p = state.panes[side], tab = getTab(side), isActive = state.activePane === side;
+      const entries = getVisibleEntries(side);
+      if (tab.cursor >= entries.length) tab.cursor = Math.max(0, entries.length - 1);
+
+      const raw = (state.fs[tab.path] || []).filter(i => state.showHidden || !i.hidden);
+      let markedCount = 0, markedBytes = 0;
+      raw.forEach(item => { if (tab.marked.has(item.name)) { markedCount++; markedBytes += item.size || 0; } });
+
+      const segments = tab.path.split('/').filter(Boolean);
+      const inArchive = isInsideArchive(tab.path);
+      container.style.background = isActive ? 'var(--mac-pane)' : 'var(--mac-pane-inactive)';
+
+      const arrow = (col) => tab.sortBy === col ? (tab.sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+      const gridCols = 'grid-cols-[minmax(140px,1fr)_44px_66px_112px_112px]';
+
+      container.innerHTML = `
+        <div class="h-0.5 shrink-0 transition-colors" style="background: ${isActive ? 'var(--mac-accent)' : 'transparent'};"></div>
+        <div class="h-8 px-1.5 flex items-center gap-1 shrink-0 overflow-x-auto"
+             style="background: var(--mac-header); border-bottom: 1px solid var(--mac-border);">
+          ${p.tabs.map((t, idx) => {
+            const activeTab = idx === p.activeTab;
+            return `
+              <div data-tab-idx="${idx}" data-side="${side}"
+                   class="tab-item group flex items-center gap-1.5 px-2.5 h-6 rounded-md text-xs cursor-pointer shrink-0 transition"
+                   style="background: ${activeTab ? 'var(--mac-tab-active)' : 'var(--mac-tab-inactive)'};
+                          color: ${activeTab ? 'var(--mac-text)' : 'var(--mac-text-muted)'};
+                          border: 1px solid ${activeTab ? 'var(--mac-border-strong)' : 'transparent'};">
+                <span class="truncate max-w-[120px] font-medium">${getBaseName(t.path)}</span>
+                ${p.tabs.length > 1 ? `<button data-close-tab="${idx}" data-side="${side}" class="close-tab opacity-40 group-hover:opacity-100 hover:text-red-400 leading-none">×</button>` : ''}
+              </div>
+            `;
+          }).join('')}
+          <button data-add-tab="${side}" class="add-tab w-6 h-6 rounded-md flex items-center justify-center text-sm shrink-0 transition"
+                  style="color: var(--mac-text-muted);" title="Nowa zakładka (⌘T)">+</button>
+        </div>
+        <div class="h-8 px-2.5 flex items-center justify-between gap-2 shrink-0"
+             style="background: var(--mac-pane); border-bottom: 1px solid var(--mac-border);">
+          ${p.editingPath ? `
+            <input id="path-input-${side}" type="text" value="${tab.path}"
+                   class="w-full h-6 px-2 rounded text-xs mac-mono outline-none"
+                   style="background: var(--mac-header); color: var(--mac-text); border: 1px solid var(--mac-accent);" />
+          ` : `
+            <div data-breadcrumb-bar="${side}" class="breadcrumb-bar flex-1 flex items-center gap-1 overflow-x-auto text-xs min-w-0 cursor-text">
+              ${inArchive ? `<span class="px-1.5 py-0.5 rounded text-xs font-semibold mac-mono shrink-0" style="background: var(--mac-marked-bg); color: var(--mac-marked);">ZIP</span>` : ''}
+              ${segments.map((seg, i) => {
+                const segPath = '/' + segments.slice(0, i + 1).join('/');
+                const isLast = i === segments.length - 1;
+                return `
+                  ${i > 0 ? `<span style="color: var(--mac-text-subtle);">›</span>` : ''}
+                  <button data-nav-path="${segPath}" data-side="${side}"
+                          class="crumb-seg px-1 py-0.5 rounded truncate hover:underline ${isLast ? 'font-semibold' : ''}"
+                          style="color: ${isLast ? 'var(--mac-text)' : 'var(--mac-text-muted)'};">${seg}</button>
+                `;
+              }).join('')}
+            </div>
+            <button data-edit-path="${side}" class="edit-path-btn p-1 rounded opacity-60 hover:opacity-100 shrink-0" title="Edytuj ścieżkę (⌘L)">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          `}
+        </div>
+        <div class="flex-1 overflow-x-auto flex flex-col min-h-0">
+          <div class="min-w-[500px] flex-1 flex flex-col min-h-0">
+            <div class="grid ${gridCols} px-2.5 h-7 items-center text-xs font-medium shrink-0"
+                 style="background: var(--mac-header); border-bottom: 1px solid var(--mac-border); color: var(--mac-text-muted);">
+              <button data-sort="name" data-side="${side}" class="sort-btn text-left truncate">Nazwa${arrow('name')}</button>
+              <button data-sort="ext" data-side="${side}" class="sort-btn text-left truncate">Roz.${arrow('ext')}</button>
+              <button data-sort="size" data-side="${side}" class="sort-btn text-right truncate">Rozmiar${arrow('size')}</button>
+              <button data-sort="created" data-side="${side}" class="sort-btn text-right truncate">Utworzono${arrow('created')}</button>
+              <button data-sort="modified" data-side="${side}" class="sort-btn text-right truncate">Zmodyfik.${arrow('modified')}</button>
+            </div>
+            <div class="flex-1 overflow-y-auto mac-scroll py-0.5" data-list="${side}">
+              ${entries.length === 0 ? `
+                <div class="h-full flex items-center justify-center text-xs" style="color: var(--mac-text-muted);">${p.filter ? `Brak wyników dla „${p.filter}”` : 'Pusty katalog'}</div>
+              ` : entries.map((item, idx) => {
+                const isCursor = idx === tab.cursor, isMarked = tab.marked.has(item.name);
+                let rowBg = 'transparent', rowColor = item.hidden ? 'var(--mac-text-muted)' : 'var(--mac-text)';
+                if (isCursor && isActive) { rowBg = 'var(--mac-cursor-active)'; rowColor = 'var(--mac-cursor-active-text)'; }
+                else if (isCursor && !isActive) { rowBg = 'var(--mac-cursor-inactive)'; }
+                else if (isMarked) { rowBg = 'var(--mac-marked-bg)'; }
+                const nameColor = (isMarked && !(isCursor && isActive)) ? 'var(--mac-marked)' : rowColor;
+                return `
+                  <div data-row-idx="${idx}" data-side="${side}"
+                       class="file-row grid ${gridCols} px-2.5 h-7 items-center text-xs cursor-default"
+                       style="background: ${rowBg}; color: ${rowColor};">
+                    <div class="flex items-center gap-2 min-w-0 pr-2">
+                      ${itemIcon(item)}
+                      <span class="truncate ${isMarked ? 'font-semibold' : ''}" style="color: ${nameColor};">${item.name}</span>
+                      ${isMarked ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${(isCursor && isActive) ? '#fff' : 'var(--mac-marked)'};"></span>` : ''}
+                    </div>
+                    <span class="truncate mac-mono opacity-75">${item.ext || ''}</span>
+                    <span class="text-right mac-mono opacity-80">${formatSize(item.size, item.type)}</span>
+                    <span class="text-right mac-mono opacity-70 truncate pl-1">${item.created || ''}</span>
+                    <span class="text-right mac-mono opacity-70 truncate pl-1">${item.modified || ''}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+        ${p.filter ? `
+          <div class="h-8 px-2.5 flex items-center justify-between gap-2 shrink-0 text-xs"
+               style="background: var(--mac-header); border-top: 1px solid var(--mac-accent);">
+            <div class="flex items-center gap-2 min-w-0"><span style="color: var(--mac-accent);" class="font-medium">Filtr:</span><span class="mac-mono truncate">${p.filter}</span></div>
+            <button data-clear-filter="${side}" class="clear-filter text-xs px-1.5 py-0.5 rounded" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">Esc</button>
+          </div>
+        ` : ''}
+        <div class="h-7 px-2.5 flex items-center justify-between text-xs shrink-0 mac-mono"
+             style="background: var(--mac-header); border-top: 1px solid var(--mac-border); color: var(--mac-text-muted);">
+          <span class="truncate">${markedCount > 0 ? `<strong style="color: var(--mac-marked);">Zazn.: ${markedCount} (${formatSize(markedBytes, 'file')})</strong> · ` : ''}${raw.length} elem.</span>
+          <span class="shrink-0 opacity-75">Wolne: 248 GB</span>
+        </div>
+      `;
+
+      if (p.editingPath) {
+        const input = document.getElementById(`path-input-${side}`);
+        input.focus(); input.select();
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') {
+            const val = input.value.trim().replace(/\/+$/, '') || '/Users/pawel';
+            p.editingPath = false;
+            if (state.fs[val]) navigateTo(side, val);
+            else { showToast(`Ścieżka nie istnieje w mockupie: <code class="mac-mono">${val}</code>`); render(); }
+          } else if (e.key === 'Escape') { p.editingPath = false; render(); document.getElementById('macWindow').focus(); }
+        });
+        input.addEventListener('blur', () => { p.editingPath = false; render(); });
+      }
+    }
+
+    function navigateTo(side, path) {
+      if (!state.fs[path]) { showToast(`Brak zawartości dla <code class="mac-mono">${path}</code> w tym mockupie`); return; }
+      const tab = getTab(side);
+      if (tab.path !== path) pushRecent(tab.path);
+      tab.path = path; tab.cursor = 0; tab.marked = new Set();
+      state.panes[side].filter = ''; state.activePane = side; render();
+    }
+
+    function openCurrentItem(side) {
+      const entries = getVisibleEntries(side), tab = getTab(side), item = entries[tab.cursor];
+      if (!item) return;
+      if (item.type === 'parent') { const parent = getParentPath(tab.path); if (parent) navigateTo(side, parent); return; }
+      if (item.type === 'folder' || item.type === 'archive') {
+        const nextPath = `${tab.path}/${item.name}`;
+        if (!state.fs[nextPath]) state.fs[nextPath] = [];
+        navigateTo(side, nextPath); return;
+      }
+      openQuickLook(item);
+    }
+
+    function getActionTargets(side) {
+      const entries = getVisibleEntries(side), tab = getTab(side);
+      if (tab.marked.size > 0) return entries.filter(i => tab.marked.has(i.name));
+      const current = entries[tab.cursor];
+      return (!current || current.type === 'parent') ? [] : [current];
+    }
+
+    function enqueueTransfer(mode) {
+      const srcSide = state.activePane, dstSide = srcSide === 'left' ? 'right' : 'left';
+      const srcTab = getTab(srcSide), dstTab = getTab(dstSide), targets = getActionTargets(srcSide);
+      if (targets.length === 0) { showToast('Wybierz plik lub folder do operacji.'); return; }
+      if (srcTab.path === dstTab.path) { showToast('Oba panele wskazują ten sam katalog.'); return; }
+      const label = targets.length === 1 ? targets[0].name : `${targets.length} elementów`;
+      const job = { id: Date.now(), mode, label, from: getBaseName(srcTab.path), to: getBaseName(dstTab.path), progress: 8 };
+      state.queue.unshift(job); renderHeaderControls();
+      const interval = setInterval(() => {
+        job.progress = Math.min(100, job.progress + Math.floor(Math.random() * 26 + 18));
+        if (job.progress >= 100) {
+          clearInterval(interval);
+          const dstList = state.fs[dstTab.path] || (state.fs[dstTab.path] = []);
+          targets.forEach(item => { if (!dstList.some(d => d.name === item.name)) dstList.push(JSON.parse(JSON.stringify(item))); });
+          if (mode === 'move') {
+            const names = new Set(targets.map(t => t.name));
+            state.fs[srcTab.path] = (state.fs[srcTab.path] || []).filter(i => !names.has(i.name));
+          }
+          srcTab.marked.clear();
+          showToast(`${mode === 'copy' ? 'Skopiowano' : 'Przeniesiono'}: <strong>${label}</strong> → ${job.to}`);
+          render();
+        } else renderQueuePopover();
+      }, 280);
+    }
+
+    function openModal(html) { document.getElementById('modalCard').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); document.getElementById('macWindow').focus(); }
+
+    function openQuickLook(item) {
+      if (!item || item.type === 'parent') return;
+      const preview = item.type === 'folder'
+        ? `Katalog: ${(state.fs[getTab(state.activePane).path + '/' + item.name] || []).length} elementów`
+        : item.type === 'archive' ? `Archiwum ZIP (${formatSize(item.size, 'file')})` : (item.content || '(Brak podglądu)');
+      openModal(`
+        <div class="px-4 py-2.5 flex items-center justify-between" style="border-bottom: 1px solid var(--mac-border);">
+          <div class="flex items-center gap-2 min-w-0">${itemIcon(item)}<span class="text-xs font-semibold truncate">${item.name}</span><span class="text-xs mac-mono" style="color: var(--mac-text-muted);">${formatSize(item.size, item.type)}</span></div>
+          <button id="modalCloseBtn" class="text-xs px-2 py-0.5 rounded" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">Esc / F3</button>
+        </div>
+        <div class="p-4">
+          <div class="text-xs uppercase tracking-wider mb-2" style="color: var(--mac-text-subtle);">QuickLook Preview (QLPreviewPanel)</div>
+          <pre class="p-3 rounded-lg text-xs mac-mono whitespace-pre-wrap overflow-auto max-h-72 mac-scroll" style="background: var(--mac-pane); border: 1px solid var(--mac-border);">${preview}</pre>
+        </div>
+      `);
+      document.getElementById('modalCloseBtn').onclick = closeModal;
+    }
+
+    function openNewFolderModal() {
+      const tab = getTab(state.activePane);
+      openModal(`
+        <div class="px-4 py-3" style="border-bottom: 1px solid var(--mac-border);"><div class="text-sm font-semibold">Nowy folder (F7)</div><div class="text-xs mt-0.5 mac-mono" style="color: var(--mac-text-muted);">${tab.path}</div></div>
+        <div class="p-4 space-y-3">
+          <input id="newFolderInput" type="text" value="NowyFolder" class="w-full px-3 py-1.5 rounded-lg text-xs outline-none" style="background: var(--mac-pane); border: 1px solid var(--mac-accent); color: var(--mac-text);" />
+          <div class="flex justify-end gap-2">
+            <button id="cancelModalBtn" class="px-3 py-1.5 rounded-lg text-xs" style="background: var(--mac-kbd-bg);">Anuluj</button>
+            <button id="confirmFolderBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-white" style="background: var(--mac-accent);">Utwórz</button>
+          </div>
+        </div>
+      `);
+      const input = document.getElementById('newFolderInput'); input.focus(); input.select();
+      const create = () => {
+        const name = input.value.trim(); if (!name) return;
+        const list = state.fs[tab.path] || (state.fs[tab.path] = []);
+        if (!list.some(i => i.name === name)) {
+          list.push({ name, ext: '', type: 'folder', size: null, created: '2027-01-01 15:43', modified: '2027-01-01 15:43' });
+          state.fs[`${tab.path}/${name}`] = [];
+        }
+        closeModal(); showToast(`Utworzono folder <strong>${name}</strong>`); render();
+      };
+      document.getElementById('cancelModalBtn').onclick = closeModal;
+      document.getElementById('confirmFolderBtn').onclick = create;
+      input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') create(); if (e.key === 'Escape') closeModal(); });
+    }
+
+    function openDeleteModal() {
+      const targets = getActionTargets(state.activePane);
+      if (targets.length === 0) { showToast('Wybierz plik lub folder do usunięcia.'); return; }
+      const label = targets.length === 1 ? `„${targets[0].name}”` : `${targets.length} zaznaczonych elementów`;
+      openModal(`
+        <div class="px-4 py-3" style="border-bottom: 1px solid var(--mac-border);"><div class="text-sm font-semibold">Usuń ${label} (F8)</div></div>
+        <div class="p-4 space-y-4">
+          <p class="text-xs" style="color: var(--mac-text-muted);">Domyślnie przenosi do systemowego Kosza macOS. Możesz też usunąć na stałe (<span class="mac-mono">⇧F8</span>).</p>
+          <div class="flex justify-end gap-2">
+            <button id="cancelModalBtn" class="px-3 py-1.5 rounded-lg text-xs" style="background: var(--mac-kbd-bg);">Anuluj</button>
+            <button id="permDeleteBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium" style="border: 1px solid var(--mac-danger); color: var(--mac-danger);">Usuń na stałe</button>
+            <button id="trashDeleteBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-white" style="background: var(--mac-danger);">Do Kosza</button>
+          </div>
+        </div>
+      `);
+      const doDelete = (permanent) => {
+        const tab = getTab(state.activePane), names = new Set(targets.map(t => t.name));
+        state.fs[tab.path] = (state.fs[tab.path] || []).filter(i => !names.has(i.name));
+        tab.marked.clear(); closeModal();
+        showToast(permanent ? `Usunięto na stałe: ${label}` : `Przeniesiono do Kosza: ${label}`); render();
+      };
+      document.getElementById('cancelModalBtn').onclick = closeModal;
+      document.getElementById('trashDeleteBtn').onclick = () => doDelete(false);
+      document.getElementById('permDeleteBtn').onclick = () => doDelete(true);
+    }
+
+    function openSearchModal() {
+      closeBookmarksPopover();
+      const rootPath = getTab(state.activePane).path;
+      openModal(`
+        <div class="p-3 space-y-2.5" style="border-bottom: 1px solid var(--mac-border);">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 opacity-60 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="5.5"></circle><path d="M13.5 13.5L17 17" stroke-linecap="round"></path></svg>
+            <input id="searchInput" type="text" placeholder="Szukaj w ${shortPath(rootPath)}..." class="w-full bg-transparent text-xs outline-none" style="color: var(--mac-text);" />
+            <span class="mac-mono text-xs px-1.5 py-0.5 rounded" style="background: var(--mac-kbd-bg); color: var(--mac-text-muted);">Esc</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="inline-flex rounded-lg p-0.5" style="background: var(--mac-pane); border: 1px solid var(--mac-border);">
+              <button id="modeSpotlight" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Spotlight (indeks)</button>
+              <button id="modeDisk" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Skanowanie dysku (+ukryte)</button>
+            </div>
+            <span class="mac-mono text-xs" style="color: var(--mac-text-subtle);">Zakres: ${getBaseName(rootPath)}</span>
+          </div>
+        </div>
+        <div id="searchResults" class="max-h-64 overflow-y-auto mac-scroll p-2 space-y-0.5 text-xs"></div>
+      `);
+      const input = document.getElementById('searchInput'), resultsEl = document.getElementById('searchResults');
+      const btnSpot = document.getElementById('modeSpotlight'), btnDisk = document.getElementById('modeDisk');
+      const runSearch = () => {
+        const isSpot = state.searchMode === 'spotlight';
+        btnSpot.style.background = isSpot ? 'var(--mac-accent)' : 'transparent'; btnSpot.style.color = isSpot ? '#fff' : 'var(--mac-text-muted)';
+        btnDisk.style.background = !isSpot ? 'var(--mac-accent)' : 'transparent'; btnDisk.style.color = !isSpot ? '#fff' : 'var(--mac-text-muted)';
+        const q = input.value.trim().toLowerCase(), includeHidden = !isSpot, matches = [];
+        Object.entries(state.fs).forEach(([dirPath, items]) => {
+          if (!dirPath.startsWith(rootPath)) return;
+          items.forEach(item => { if (!includeHidden && item.hidden) return; if (!q || item.name.toLowerCase().includes(q)) matches.push({ dirPath, item }); });
+        });
+        resultsEl.innerHTML = matches.length === 0
+          ? `<div class="p-4 text-center" style="color: var(--mac-text-muted);">Brak wyników</div>`
+          : matches.slice(0, 20).map(m => `
+              <button data-jump-dir="${m.dirPath}" data-jump-name="${m.item.name}" class="search-hit w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-left" style="background: var(--mac-hover);">
+                <div class="flex items-center gap-2 min-w-0">${itemIcon(m.item)}<span class="font-medium truncate">${m.item.name}</span></div>
+                <span class="mac-mono truncate text-xs" style="color: var(--mac-text-muted);">${shortPath(m.dirPath)}</span>
+              </button>
+            `).join('');
+        resultsEl.querySelectorAll('.search-hit').forEach(btn => btn.onclick = () => {
+          navigateTo(state.activePane, btn.dataset.jumpDir);
+          const idx = getVisibleEntries(state.activePane).findIndex(e => e.name === btn.dataset.jumpName);
+          if (idx >= 0) getTab(state.activePane).cursor = idx;
+          closeModal(); render();
+        });
+      };
+      btnSpot.onclick = () => { state.searchMode = 'spotlight'; runSearch(); input.focus(); };
+      btnDisk.onclick = () => { state.searchMode = 'disk'; runSearch(); input.focus(); };
+      input.focus(); runSearch();
+      input.addEventListener('input', runSearch);
+      input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeModal(); });
+    }
+
+    function renderQueuePopover() {
+      const list = document.getElementById('queueList');
+      if (state.queue.length === 0) { list.innerHTML = `<div class="text-xs py-2 text-center" style="color: var(--mac-text-muted);">Brak operacji w kolejce</div>`; return; }
+      list.innerHTML = state.queue.map(job => `
+        <div class="p-2 rounded-lg text-xs space-y-1.5" style="background: var(--mac-pane); border: 1px solid var(--mac-border);">
+          <div class="flex items-center justify-between gap-2"><span class="font-medium truncate">${job.mode === 'copy' ? 'Kopiowanie' : 'Przenoszenie'}: ${job.label}</span><span class="mac-mono shrink-0" style="color: ${job.progress >= 100 ? 'var(--mac-success)' : 'var(--mac-accent)'};">${job.progress}%</span></div>
+          <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--mac-kbd-bg);"><div class="h-full transition-all duration-200" style="width: ${job.progress}%; background: ${job.progress >= 100 ? 'var(--mac-success)' : 'var(--mac-accent)'};"></div></div>
+          <div class="mac-mono text-xs truncate" style="color: var(--mac-text-muted);">${job.from} → ${job.to}</div>
+        </div>
+      `).join('');
+    }
+
+    const macWindow = document.getElementById('macWindow');
+    macWindow.addEventListener('click', (e) => {
+      const closeTabBtn = e.target.closest('.close-tab');
+      if (closeTabBtn) {
+        e.stopPropagation(); const side = closeTabBtn.dataset.side, idx = Number(closeTabBtn.dataset.closeTab), p = state.panes[side];
+        if (p.tabs.length > 1) { p.tabs.splice(idx, 1); p.activeTab = Math.min(p.activeTab, p.tabs.length - 1); render(); }
+        return;
+      }
+      const tabItem = e.target.closest('.tab-item');
+      if (tabItem) { state.activePane = tabItem.dataset.side; state.panes[tabItem.dataset.side].activeTab = Number(tabItem.dataset.tabIdx); render(); return; }
+      const addTabBtn = e.target.closest('.add-tab');
+      if (addTabBtn) {
+        const side = addTabBtn.dataset.addTab, cur = getTab(side);
+        state.panes[side].tabs.push({ path: cur.path, cursor: 0, marked: new Set(), sortBy: cur.sortBy, sortDir: cur.sortDir });
+        state.panes[side].activeTab = state.panes[side].tabs.length - 1; state.activePane = side; render(); return;
+      }
+      const crumb = e.target.closest('.crumb-seg');
+      if (crumb) { e.stopPropagation(); navigateTo(crumb.dataset.side, crumb.dataset.navPath); return; }
+      const editPathBtn = e.target.closest('.edit-path-btn'), breadcrumbBar = e.target.closest('.breadcrumb-bar');
+      if (editPathBtn || breadcrumbBar) {
+        const side = (editPathBtn || breadcrumbBar).dataset.editPath || breadcrumbBar.dataset.breadcrumbBar;
+        state.activePane = side; state.panes[side].editingPath = true; render(); return;
+      }
+      const sortBtn = e.target.closest('.sort-btn');
+      if (sortBtn) {
+        const side = sortBtn.dataset.side, col = sortBtn.dataset.sort, tab = getTab(side);
+        if (tab.sortBy === col) tab.sortDir = tab.sortDir === 'asc' ? 'desc' : 'asc';
+        else { tab.sortBy = col; tab.sortDir = 'asc'; }
+        state.activePane = side; render(); return;
+      }
+      const clearFilter = e.target.closest('.clear-filter');
+      if (clearFilter) { state.panes[clearFilter.dataset.clearFilter].filter = ''; render(); return; }
+      const row = e.target.closest('.file-row');
+      if (row) { state.activePane = row.dataset.side; getTab(row.dataset.side).cursor = Number(row.dataset.rowIdx); render(); return; }
+      const paneEl = e.target.closest('#pane-left, #pane-right');
+      if (paneEl) { state.activePane = paneEl.id === 'pane-left' ? 'left' : 'right'; render(); }
+    });
+
+    macWindow.addEventListener('dblclick', (e) => {
+      const row = e.target.closest('.file-row');
+      if (row) { state.activePane = row.dataset.side; getTab(row.dataset.side).cursor = Number(row.dataset.rowIdx); openCurrentItem(row.dataset.side); }
+    });
+
+    document.getElementById('bookmarksBtn').onclick = (e) => { e.stopPropagation(); if (state.bookmarksUI.open) closeBookmarksPopover(); else openBookmarksPopover('search'); };
+    document.getElementById('bmTabSearch').onclick = () => { state.bookmarksUI.tab = 'search'; renderBookmarksPopover(); setTimeout(() => document.getElementById('bmFilterInput').focus(), 10); };
+    document.getElementById('bmTabOrganize').onclick = () => { state.bookmarksUI.tab = 'organize'; renderBookmarksPopover(); };
+    document.getElementById('addCurrentBmBtn').onclick = () => {
+      const path = getTab(state.activePane).path;
+      if (state.bookmarks.some(b => b.path === path)) showToast(`<strong>${getBaseName(path)}</strong> jest już w ulubionych.`);
+      else { state.bookmarks.unshift({ label: getBaseName(path), path }); showToast(`Dodano do ulubionych: <strong>${getBaseName(path)}</strong>`); renderBookmarksPopover(); }
+    };
+    const bmFilterInput = document.getElementById('bmFilterInput');
+    bmFilterInput.addEventListener('input', () => { state.bookmarksUI.query = bmFilterInput.value; state.bookmarksUI.cursor = 0; renderBookmarksPopover(); });
+    bmFilterInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      const { favs, recents } = getFilteredBookmarkItems();
+      const selectable = favs.concat(state.bookmarksUI.recentExpanded ? recents : []);
+      if (e.key === 'Escape') { closeBookmarksPopover(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); state.bookmarksUI.cursor = Math.min(selectable.length - 1, state.bookmarksUI.cursor + 1); renderBookmarksPopover(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); state.bookmarksUI.cursor = Math.max(0, state.bookmarksUI.cursor - 1); renderBookmarksPopover(); return; }
+      if (e.key === 'Enter' && selectable[state.bookmarksUI.cursor]) { e.preventDefault(); openBookmarkPath(selectable[state.bookmarksUI.cursor].path, e.metaKey || e.ctrlKey); }
+    });
+
+    document.getElementById('hiddenBtn').onclick = () => { state.showHidden = !state.showHidden; render(); };
+    document.getElementById('searchBtn').onclick = openSearchModal;
+    document.getElementById('queueBtn').onclick = (e) => { e.stopPropagation(); closeBookmarksPopover(); document.getElementById('queuePopover').classList.toggle('hidden'); renderQueuePopover(); };
+    document.getElementById('clearQueueBtn').onclick = () => { state.queue = state.queue.filter(q => q.progress < 100); renderHeaderControls(); if (state.queue.length === 0) document.getElementById('queuePopover').classList.add('hidden'); };
+    document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
+
+    function triggerFn(fn) {
+      const side = state.activePane, entries = getVisibleEntries(side), tab = getTab(side);
+      if (fn === 'F3') openQuickLook(entries[tab.cursor]);
+      if (fn === 'F5') enqueueTransfer('copy');
+      if (fn === 'F6') enqueueTransfer('move');
+      if (fn === 'F7') openNewFolderModal();
+      if (fn === 'F8') openDeleteModal();
+      if (fn === 'F12') showToast(`Otwarto w Terminalu: <code class="mac-mono">${tab.path}</code>`);
+    }
+    document.querySelectorAll('.fn-btn').forEach(btn => {
+      btn.onmouseenter = () => btn.style.background = 'var(--mac-hover)';
+      btn.onmouseleave = () => btn.style.background = 'transparent';
+      btn.onclick = () => triggerFn(btn.dataset.fn);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!document.getElementById('modalBackdrop').classList.contains('hidden')) {
+        if (e.key === 'Escape' || e.key === 'F3') { e.preventDefault(); closeModal(); }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); if (state.bookmarksUI.open) closeBookmarksPopover(); else openBookmarksPopover('search'); return; }
+      if (state.bookmarksUI.open) { if (e.key === 'Escape') { e.preventDefault(); closeBookmarksPopover(); } return; }
+      if (state.panes.left.editingPath || state.panes.right.editingPath) return;
+
+      const side = state.activePane, p = state.panes[side], tab = getTab(side), entries = getVisibleEntries(side);
+      if ((e.metaKey || e.ctrlKey) && e.key === '.') { e.preventDefault(); state.showHidden = !state.showHidden; render(); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearchModal(); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); p.editingPath = true; render(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); state.activePane = side === 'left' ? 'right' : 'left'; render(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); tab.cursor = Math.min(entries.length - 1, tab.cursor + 1); render(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); tab.cursor = Math.max(0, tab.cursor - 1); render(); return; }
+      if (e.key === ' ') {
+        e.preventDefault(); const item = entries[tab.cursor];
+        if (item && item.type !== 'parent') {
+          if (tab.marked.has(item.name)) tab.marked.delete(item.name); else tab.marked.add(item.name);
+          tab.cursor = Math.min(entries.length - 1, tab.cursor + 1); render();
+        }
+        return;
+      }
+      if (e.key === 'Enter') { e.preventDefault(); openCurrentItem(side); return; }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        if (p.filter) { p.filter = p.filter.slice(0, -1); render(); }
+        else { const parent = getParentPath(tab.path); if (parent) navigateTo(side, parent); }
+        return;
+      }
+      if (e.key === 'Escape') { p.filter = ''; document.getElementById('queuePopover').classList.add('hidden'); render(); return; }
+      if (['F3', 'F5', 'F6', 'F7', 'F8', 'F12'].includes(e.key)) { e.preventDefault(); triggerFn(e.key); return; }
+      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); p.filter += e.key; tab.cursor = 0; render(); }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (state.bookmarksUI.open && !e.target.closest('#bookmarksPopover') && !e.target.closest('#bookmarksBtn')) closeBookmarksPopover();
+      if (!e.target.closest('#queuePopover') && !e.target.closest('#queueBtn')) document.getElementById('queuePopover').classList.add('hidden');
+    });
+
+    const themeLightBtn = document.getElementById('themeLightBtn'), themeDarkBtn = document.getElementById('themeDarkBtn');
+    function setMacTheme(mode) {
+      macWindow.setAttribute('data-mac-theme', mode);
+      if (mode === 'light') {
+        themeLightBtn.style.background = 'var(--primary)'; themeLightBtn.style.color = 'var(--primary-foreground)';
+        themeDarkBtn.style.background = 'transparent'; themeDarkBtn.style.color = 'var(--muted-foreground)';
+      } else {
+        themeDarkBtn.style.background = 'var(--primary)'; themeDarkBtn.style.color = 'var(--primary-foreground)';
+        themeLightBtn.style.background = 'transparent'; themeLightBtn.style.color = 'var(--muted-foreground)';
+      }
+    }
+    themeLightBtn.onclick = () => setMacTheme('light');
+    themeDarkBtn.onclick = () => setMacTheme('dark');
+    setMacTheme('dark');
+    render();
+    macWindow.focus();
+  </script>
+</body>
+</html>

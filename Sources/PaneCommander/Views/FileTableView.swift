@@ -1,0 +1,732 @@
+import AppKit
+import SwiftUI
+
+struct FileTableView: NSViewRepresentable {
+    let side: PaneSide
+    let entries: [FileEntry]
+    let markedURLs: Set<URL>
+    let cursorIndex: Int
+    let sortDescriptor: FileSortDescriptor
+    let isActive: Bool
+
+    let onSelectionChange: (Int) -> Void
+    let onSortChange: (FileSortDescriptor) -> Void
+    let onActivateRow: () -> Void
+    let onNavigateParent: () -> Void
+    let onToggleMark: () -> Void
+    let onSwitchPane: () -> Void
+    let onToggleHidden: () -> Void
+    let onBecomeActive: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.drawsBackground = true
+        scrollView.backgroundColor = .textBackgroundColor
+
+        let tableView = CommanderTableView()
+        tableView.style = .fullWidth
+        tableView.rowHeight = 24
+        tableView.intercellSpacing = NSSize(width: 6, height: 0)
+        tableView.usesAlternatingRowBackgroundColors = false
+        tableView.allowsMultipleSelection = false
+        tableView.allowsEmptySelection = true
+        tableView.allowsColumnReordering = false
+        tableView.allowsColumnResizing = true
+        tableView.allowsColumnSelection = false
+        tableView.focusRingType = .none
+        tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+        tableView.gridStyleMask = []
+        tableView.backgroundColor = isActive
+            ? .textBackgroundColor
+            : .underPageBackgroundColor
+
+        Self.configureColumns(for: tableView)
+
+        tableView.delegate = context.coordinator
+        tableView.dataSource = context.coordinator
+        tableView.target = context.coordinator
+        tableView.doubleAction = #selector(Coordinator.handleDoubleClick(_:))
+
+        let coordinator = context.coordinator
+        tableView.shouldFocusOnAttach = isActive
+        tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
+        tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
+        tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
+        tableView.onToggleMark = { [weak coordinator] in coordinator?.parent.onToggleMark() }
+        tableView.onToggleHidden = { [weak coordinator] in coordinator?.parent.onToggleHidden() }
+        tableView.onBecomeActive = { [weak coordinator] in coordinator?.parent.onBecomeActive() }
+
+        coordinator.tableView = tableView
+        coordinator.sync(with: self, forceReload: true)
+
+        scrollView.documentView = tableView
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.sync(with: self, forceReload: false)
+    }
+
+    private static func configureColumns(for tableView: NSTableView) {
+        let specs: [(SortColumn, CGFloat, CGFloat)] = [
+            (.name, 160, 260),
+            (.ext, 44, 56),
+            (.size, 66, 84),
+            (.created, 108, 126),
+            (.modified, 108, 126)
+        ]
+
+        for (column, minWidth, width) in specs {
+            let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column.rawValue))
+            tableColumn.title = column.title
+            tableColumn.minWidth = minWidth
+            tableColumn.width = width
+            tableColumn.maxWidth = column == .name ? 2000 : 280
+            tableColumn.resizingMask = column == .name ? [.autoresizingMask, .userResizingMask] : [.userResizingMask]
+            tableColumn.headerCell.alignment = column.isRightAligned ? .right : .left
+            tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
+            tableView.addTableColumn(tableColumn)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        var parent: FileTableView
+        weak var tableView: CommanderTableView?
+
+        private var lastEntries: [FileEntry] = []
+        private var lastMarkedURLs: Set<URL> = []
+        private var lastSortDescriptor: FileSortDescriptor?
+        private var lastIsActive: Bool?
+        private var lastCursorIndex: Int = -1
+        private var isProgrammaticUpdate = false
+        nonisolated(unsafe) private var windowObservers: [NSObjectProtocol] = []
+        private weak var observedWindow: NSWindow?
+
+        init(parent: FileTableView) {
+            self.parent = parent
+            super.init()
+        }
+
+        deinit {
+            for observer in windowObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+
+        func attachWindowObserversIfNeeded(for window: NSWindow?) {
+            guard observedWindow !== window else { return }
+            for observer in windowObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            windowObservers.removeAll()
+            observedWindow = window
+
+            guard let window else { return }
+            let center = NotificationCenter.default
+            let become = center.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.refreshVisibleRowStyles()
+                }
+            }
+            let resign = center.addObserver(
+                forName: NSWindow.didResignKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.refreshVisibleRowStyles()
+                }
+            }
+            windowObservers = [become, resign]
+        }
+
+        func sync(with state: FileTableView, forceReload: Bool) {
+            guard let tableView else { return }
+            attachWindowObserversIfNeeded(for: tableView.window)
+            tableView.shouldFocusOnAttach = state.isActive
+
+            isProgrammaticUpdate = true
+            defer { isProgrammaticUpdate = false }
+
+            let sortChanged = lastSortDescriptor != state.sortDescriptor
+            if forceReload || sortChanged {
+                let nsSort = NSSortDescriptor(
+                    key: state.sortDescriptor.column.rawValue,
+                    ascending: state.sortDescriptor.direction == .ascending
+                )
+                tableView.sortDescriptors = [nsSort]
+                lastSortDescriptor = state.sortDescriptor
+            }
+
+            let entriesChanged = forceReload || lastEntries != state.entries
+            let marksChanged = lastMarkedURLs != state.markedURLs
+            let activeChanged = lastIsActive != state.isActive
+
+            if entriesChanged {
+                lastEntries = state.entries
+                lastMarkedURLs = state.markedURLs
+                tableView.reloadData()
+            } else if marksChanged {
+                let oldMarks = lastMarkedURLs
+                let newMarks = state.markedURLs
+                lastMarkedURLs = newMarks
+                var changedRows = IndexSet()
+                for (index, entry) in lastEntries.enumerated() where !entry.isParentLink {
+                    let url = entry.url.standardizedFileURL
+                    if oldMarks.contains(url) != newMarks.contains(url) {
+                        changedRows.insert(index)
+                    }
+                }
+                if !changedRows.isEmpty {
+                    for row in changedRows {
+                        if let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? CommanderRowView {
+                            let entry = lastEntries[row]
+                            rowView.isMarked = !entry.isParentLink && newMarks.contains(entry.url.standardizedFileURL)
+                            rowView.refreshStyles()
+                        }
+                    }
+                }
+            }
+
+            if activeChanged {
+                lastIsActive = state.isActive
+                tableView.backgroundColor = state.isActive
+                    ? .textBackgroundColor
+                    : .underPageBackgroundColor
+                refreshVisibleRowStyles()
+                if state.isActive, let window = tableView.window, window.firstResponder !== tableView {
+                    window.makeFirstResponder(tableView)
+                }
+            }
+
+            let targetRow = state.entries.isEmpty
+                ? -1
+                : max(0, min(state.cursorIndex, state.entries.count - 1))
+
+            if targetRow >= 0 {
+                if tableView.selectedRow != targetRow {
+                    tableView.selectRowIndexes(IndexSet(integer: targetRow), byExtendingSelection: false)
+                }
+                if entriesChanged || lastCursorIndex != targetRow {
+                    tableView.scrollRowToVisible(targetRow)
+                }
+            } else if tableView.selectedRow != -1 {
+                tableView.deselectAll(nil)
+            }
+            lastCursorIndex = targetRow
+        }
+
+        private func refreshVisibleRowStyles() {
+            guard let tableView else { return }
+            let visibleRows = tableView.rows(in: tableView.visibleRect)
+            guard visibleRows.length > 0 else { return }
+            let endRow = visibleRows.location + visibleRows.length
+            for row in visibleRows.location..<endRow {
+                guard let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? CommanderRowView else {
+                    continue
+                }
+                rowView.isPaneActive = parent.isActive
+                rowView.refreshStyles()
+            }
+        }
+
+        @objc func handleDoubleClick(_ sender: NSTableView) {
+            let clickedRow = sender.clickedRow
+            guard clickedRow >= 0, clickedRow < lastEntries.count else {
+                return
+            }
+            parent.onBecomeActive()
+            if sender.selectedRow != clickedRow {
+                isProgrammaticUpdate = true
+                sender.selectRowIndexes(IndexSet(integer: clickedRow), byExtendingSelection: false)
+                isProgrammaticUpdate = false
+            }
+            lastCursorIndex = clickedRow
+            parent.onSelectionChange(clickedRow)
+            parent.onActivateRow()
+        }
+
+        // MARK: - NSTableViewDataSource
+
+        func numberOfRows(in tableView: NSTableView) -> Int {
+            lastEntries.count
+        }
+
+        func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+            guard !isProgrammaticUpdate else { return }
+            guard let first = tableView.sortDescriptors.first,
+                  let key = first.key,
+                  let column = SortColumn(rawValue: key) else {
+                return
+            }
+            let newDescriptor = FileSortDescriptor(
+                column: column,
+                direction: first.ascending ? .ascending : .descending
+            )
+            lastSortDescriptor = newDescriptor
+            parent.onBecomeActive()
+            parent.onSortChange(newDescriptor)
+        }
+
+        // MARK: - NSTableViewDelegate
+
+        func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+            let entry = lastEntries[row]
+            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url.standardizedFileURL)
+            let rowView: CommanderRowView
+            if let existing = tableView.makeView(withIdentifier: CommanderRowView.identifier, owner: self) as? CommanderRowView {
+                rowView = existing
+            } else {
+                rowView = CommanderRowView()
+                rowView.identifier = CommanderRowView.identifier
+            }
+            rowView.isMarked = isMarked
+            rowView.isPaneActive = parent.isActive
+            rowView.isHiddenEntry = entry.isHidden
+            rowView.isParentLink = entry.isParentLink
+            return rowView
+        }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard let tableColumn,
+                  let column = SortColumn(rawValue: tableColumn.identifier.rawValue),
+                  row >= 0, row < lastEntries.count else {
+                return nil
+            }
+
+            let entry = lastEntries[row]
+            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url.standardizedFileURL)
+            let isSelected = tableView.isRowSelected(row)
+            let isEmphasized = parent.isActive && (tableView.window?.isKeyWindow ?? true)
+            let isSelectedAndEmphasized = isSelected && isEmphasized
+
+            switch column {
+            case .name:
+                let cell: CommanderNameCellView
+                if let reused = tableView.makeView(withIdentifier: CommanderNameCellView.identifier, owner: self) as? CommanderNameCellView {
+                    cell = reused
+                } else {
+                    cell = CommanderNameCellView()
+                    cell.identifier = CommanderNameCellView.identifier
+                }
+                cell.configure(
+                    title: entry.name,
+                    icon: IconProvider.shared.icon(for: entry),
+                    isSelectedAndEmphasized: isSelectedAndEmphasized,
+                    isMarked: isMarked,
+                    isHidden: entry.isHidden,
+                    isParentLink: entry.isParentLink
+                )
+                return cell
+
+            case .ext, .size, .created, .modified:
+                let cell: CommanderTextCellView
+                let identifier = column.isRightAligned
+                    ? CommanderTextCellView.rightIdentifier
+                    : CommanderTextCellView.leftIdentifier
+                if let reused = tableView.makeView(withIdentifier: identifier, owner: self) as? CommanderTextCellView {
+                    cell = reused
+                } else {
+                    cell = CommanderTextCellView(alignment: column.isRightAligned ? .right : .left)
+                    cell.identifier = identifier
+                }
+                let text: String
+                switch column {
+                case .ext:
+                    text = entry.isParentLink ? "" : entry.ext
+                case .size:
+                    text = FileFormatters.formatSize(
+                        entry.size,
+                        isDirectory: entry.isDirectory,
+                        isParentLink: entry.isParentLink
+                    )
+                case .created:
+                    text = FileFormatters.formatDate(entry.createdAt)
+                case .modified:
+                    text = FileFormatters.formatDate(entry.modifiedAt)
+                case .name:
+                    text = entry.name
+                }
+                cell.configure(
+                    text: text,
+                    isSelectedAndEmphasized: isSelectedAndEmphasized,
+                    isMarked: isMarked,
+                    isHidden: entry.isHidden,
+                    isParentLink: entry.isParentLink
+                )
+                return cell
+            }
+        }
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard !isProgrammaticUpdate, let tableView else { return }
+            let selected = tableView.selectedRow
+            guard selected >= 0, selected < lastEntries.count else { return }
+            lastCursorIndex = selected
+            parent.onBecomeActive()
+            parent.onSelectionChange(selected)
+        }
+    }
+}
+
+// MARK: - Custom NSTableView
+
+final class CommanderTableView: NSTableView {
+    var shouldFocusOnAttach = false
+    private var didAttemptInitialFocus = false
+
+    var onSwitchPane: (() -> Void)?
+    var onActivateRow: (() -> Void)?
+    var onNavigateParent: (() -> Void)?
+    var onToggleMark: (() -> Void)?
+    var onToggleHidden: (() -> Void)?
+    var onBecomeActive: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window, shouldFocusOnAttach, !didAttemptInitialFocus else { return }
+        didAttemptInitialFocus = true
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, let window else { return }
+            if self.shouldFocusOnAttach, window.firstResponder !== self {
+                window.makeFirstResponder(self)
+            }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onBecomeActive?()
+        super.mouseDown(with: event)
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted {
+            onBecomeActive?()
+        }
+        return accepted
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if mods == .command && event.charactersIgnoringModifiers == "." {
+            onToggleHidden?()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+        switch event.keyCode {
+        case 48: // Tab
+            if mods.isEmpty || mods == .shift {
+                onSwitchPane?()
+                return
+            }
+        case 36, 76: // Return / Enter
+            if mods.isEmpty {
+                onActivateRow?()
+                return
+            }
+        case 125: // Down Arrow
+            if mods == .command {
+                onActivateRow?()
+                return
+            }
+        case 51: // Backspace / Delete
+            if mods.isEmpty {
+                onNavigateParent?()
+                return
+            }
+        case 126: // Up Arrow
+            if mods == .command {
+                onNavigateParent?()
+                return
+            }
+        case 49: // Space
+            if mods.isEmpty {
+                onToggleMark?()
+                return
+            }
+        case 115: // Home
+            if mods.isEmpty, numberOfRows > 0 {
+                selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+                scrollRowToVisible(0)
+                return
+            }
+        case 119: // End
+            if mods.isEmpty, numberOfRows > 0 {
+                let last = numberOfRows - 1
+                selectRowIndexes(IndexSet(integer: last), byExtendingSelection: false)
+                scrollRowToVisible(last)
+                return
+            }
+        default:
+            break
+        }
+
+        super.keyDown(with: event)
+    }
+}
+
+// MARK: - Custom Row & Cell Views
+
+@MainActor
+protocol CommanderCellStylable: AnyObject {
+    func applyStyle(
+        isSelectedAndEmphasized: Bool,
+        isMarked: Bool,
+        isHidden: Bool,
+        isParentLink: Bool
+    )
+}
+
+final class CommanderRowView: NSTableRowView {
+    static let identifier = NSUserInterfaceItemIdentifier("CommanderRowView")
+
+    var isMarked: Bool = false {
+        didSet {
+            if oldValue != isMarked {
+                needsDisplay = true
+                refreshStyles()
+            }
+        }
+    }
+
+    var isPaneActive: Bool = true {
+        didSet {
+            if oldValue != isPaneActive {
+                needsDisplay = true
+                refreshStyles()
+            }
+        }
+    }
+
+    var isHiddenEntry: Bool = false
+    var isParentLink: Bool = false
+
+    override var isSelected: Bool {
+        didSet {
+            if oldValue != isSelected {
+                refreshStyles()
+            }
+        }
+    }
+
+    override var isEmphasized: Bool {
+        get { isPaneActive && (window?.isKeyWindow ?? true) }
+        set { needsDisplay = true }
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        if isMarked && !isSelected {
+            NSColor.systemOrange.withAlphaComponent(0.12).setFill()
+            dirtyRect.fill()
+            return
+        }
+        super.drawBackground(in: dirtyRect)
+    }
+
+    func refreshStyles() {
+        let selectedAndEmphasized = isSelected && isEmphasized
+        for index in 0..<numberOfColumns {
+            if let cell = view(atColumn: index) as? CommanderCellStylable {
+                cell.applyStyle(
+                    isSelectedAndEmphasized: selectedAndEmphasized,
+                    isMarked: isMarked,
+                    isHidden: isHiddenEntry,
+                    isParentLink: isParentLink
+                )
+            }
+        }
+        needsDisplay = true
+    }
+}
+
+final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
+    static let identifier = NSUserInterfaceItemIdentifier("CommanderNameCellView")
+
+    private let iconView = NSImageView()
+    private let nameField = NSTextField(labelWithString: "")
+    private let markDot = NSView()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup()
+    }
+
+    private func setup() {
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+
+        nameField.translatesAutoresizingMaskIntoConstraints = false
+        nameField.lineBreakMode = .byTruncatingMiddle
+        nameField.maximumNumberOfLines = 1
+        nameField.cell?.truncatesLastVisibleLine = true
+        nameField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        markDot.translatesAutoresizingMaskIntoConstraints = false
+        markDot.wantsLayer = true
+        markDot.layer?.cornerRadius = 3
+        markDot.isHidden = true
+
+        addSubview(iconView)
+        addSubview(nameField)
+        addSubview(markDot)
+
+        imageView = iconView
+        textField = nameField
+
+        NSLayoutConstraint.activate([
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 16),
+            iconView.heightAnchor.constraint(equalToConstant: 16),
+
+            nameField.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
+            nameField.centerYAnchor.constraint(equalTo: centerYAnchor),
+            nameField.trailingAnchor.constraint(lessThanOrEqualTo: markDot.leadingAnchor, constant: -6),
+
+            markDot.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            markDot.centerYAnchor.constraint(equalTo: centerYAnchor),
+            markDot.widthAnchor.constraint(equalToConstant: 6),
+            markDot.heightAnchor.constraint(equalToConstant: 6)
+        ])
+    }
+
+    func configure(
+        title: String,
+        icon: NSImage,
+        isSelectedAndEmphasized: Bool,
+        isMarked: Bool,
+        isHidden: Bool,
+        isParentLink: Bool
+    ) {
+        nameField.stringValue = title
+        iconView.image = icon
+        applyStyle(
+            isSelectedAndEmphasized: isSelectedAndEmphasized,
+            isMarked: isMarked,
+            isHidden: isHidden,
+            isParentLink: isParentLink
+        )
+    }
+
+    func applyStyle(
+        isSelectedAndEmphasized: Bool,
+        isMarked: Bool,
+        isHidden: Bool,
+        isParentLink: Bool
+    ) {
+        let baseFontSize: CGFloat = 12.0
+        markDot.isHidden = !isMarked
+
+        if isSelectedAndEmphasized {
+            nameField.textColor = .alternateSelectedControlTextColor
+            nameField.font = .systemFont(ofSize: baseFontSize, weight: isMarked ? .semibold : .regular)
+            iconView.alphaValue = isParentLink ? 0.9 : 1.0
+            iconView.contentTintColor = isParentLink ? .alternateSelectedControlTextColor : nil
+            markDot.layer?.backgroundColor = NSColor.white.cgColor
+        } else if isMarked {
+            nameField.textColor = .systemOrange
+            nameField.font = .systemFont(ofSize: baseFontSize, weight: .semibold)
+            iconView.alphaValue = isHidden ? 0.7 : 1.0
+            iconView.contentTintColor = isParentLink ? .secondaryLabelColor : nil
+            markDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+        } else if isHidden {
+            nameField.textColor = .secondaryLabelColor
+            nameField.font = .systemFont(ofSize: baseFontSize, weight: .regular)
+            iconView.alphaValue = 0.65
+            iconView.contentTintColor = isParentLink ? .secondaryLabelColor : nil
+        } else {
+            nameField.textColor = isParentLink ? .secondaryLabelColor : .labelColor
+            nameField.font = .systemFont(ofSize: baseFontSize, weight: .regular)
+            iconView.alphaValue = isParentLink ? 0.75 : 1.0
+            iconView.contentTintColor = isParentLink ? .secondaryLabelColor : nil
+        }
+    }
+}
+
+final class CommanderTextCellView: NSTableCellView, CommanderCellStylable {
+    static let leftIdentifier = NSUserInterfaceItemIdentifier("CommanderTextCellViewLeft")
+    static let rightIdentifier = NSUserInterfaceItemIdentifier("CommanderTextCellViewRight")
+
+    private let valueField = NSTextField(labelWithString: "")
+
+    init(alignment: NSTextAlignment) {
+        super.init(frame: .zero)
+        setup(alignment: alignment)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup(alignment: .left)
+    }
+
+    private func setup(alignment: NSTextAlignment) {
+        valueField.translatesAutoresizingMaskIntoConstraints = false
+        valueField.alignment = alignment
+        valueField.lineBreakMode = .byTruncatingTail
+        valueField.maximumNumberOfLines = 1
+        valueField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+
+        addSubview(valueField)
+        textField = valueField
+
+        NSLayoutConstraint.activate([
+            valueField.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            valueField.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            valueField.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+    }
+
+    func configure(
+        text: String,
+        isSelectedAndEmphasized: Bool,
+        isMarked: Bool,
+        isHidden: Bool,
+        isParentLink: Bool
+    ) {
+        valueField.stringValue = text
+        applyStyle(
+            isSelectedAndEmphasized: isSelectedAndEmphasized,
+            isMarked: isMarked,
+            isHidden: isHidden,
+            isParentLink: isParentLink
+        )
+    }
+
+    func applyStyle(
+        isSelectedAndEmphasized: Bool,
+        isMarked: Bool,
+        isHidden: Bool,
+        isParentLink: Bool
+    ) {
+        if isSelectedAndEmphasized {
+            valueField.textColor = .alternateSelectedControlTextColor
+        } else {
+            valueField.textColor = .secondaryLabelColor
+        }
+    }
+}
