@@ -10,6 +10,7 @@ struct FileTableView: NSViewRepresentable {
     let sortDescriptor: FileSortDescriptor
     let isActive: Bool
     let isEditingPath: Bool
+    let isPopoverOpen: Bool
     let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
@@ -27,6 +28,7 @@ struct FileTableView: NSViewRepresentable {
     let onCloseTab: () -> Void
     let onEditPath: () -> Void
     let onCycleTab: (Bool) -> Void
+    let onToggleBookmarks: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -67,7 +69,7 @@ struct FileTableView: NSViewRepresentable {
 
         let coordinator = context.coordinator
         tableView.isPaneActive = isActive
-        tableView.shouldFocusOnAttach = isActive && !isEditingPath
+        tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isPopoverOpen
         tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
         tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
         tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
@@ -81,6 +83,7 @@ struct FileTableView: NSViewRepresentable {
         tableView.onCloseTab = { [weak coordinator] in coordinator?.parent.onCloseTab() }
         tableView.onEditPath = { [weak coordinator] in coordinator?.parent.onEditPath() }
         tableView.onCycleTab = { [weak coordinator] forward in coordinator?.parent.onCycleTab(forward) }
+        tableView.onToggleBookmarks = { [weak coordinator] in coordinator?.parent.onToggleBookmarks() }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -127,6 +130,7 @@ struct FileTableView: NSViewRepresentable {
         private var lastSortDescriptor: FileSortDescriptor?
         private var lastIsActive: Bool?
         private var lastIsEditingPath: Bool = false
+        private var lastIsPopoverOpen: Bool = false
         private var lastFocusRequestID: UInt64 = 0
         private var lastCursorIndex: Int = -1
         private var isProgrammaticUpdate = false
@@ -179,7 +183,7 @@ struct FileTableView: NSViewRepresentable {
             guard let tableView else { return }
             attachWindowObserversIfNeeded(for: tableView.window)
             tableView.isPaneActive = state.isActive
-            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath
+            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isPopoverOpen
 
             isProgrammaticUpdate = true
             defer { isProgrammaticUpdate = false }
@@ -205,9 +209,11 @@ struct FileTableView: NSViewRepresentable {
             let marksChanged = lastMarkedURLs != state.markedURLs
             let activeChanged = lastIsActive != state.isActive
             let wasEditingPath = lastIsEditingPath && !state.isEditingPath
+            let wasPopoverOpen = lastIsPopoverOpen && !state.isPopoverOpen
             let focusRequestChanged = lastFocusRequestID != state.focusRequestID
 
             lastIsEditingPath = state.isEditingPath
+            lastIsPopoverOpen = state.isPopoverOpen
             lastFocusRequestID = state.focusRequestID
 
             if entriesChanged {
@@ -244,11 +250,13 @@ struct FileTableView: NSViewRepresentable {
                 refreshVisibleRowStyles()
             }
 
-            if state.isActive && !state.isEditingPath && (activeChanged || wasEditingPath || focusRequestChanged) {
+            if state.isActive && !state.isEditingPath && !state.isPopoverOpen
+                && (activeChanged || wasEditingPath || wasPopoverOpen || focusRequestChanged) {
                 if let window = tableView.window, window.firstResponder !== tableView {
                     DispatchQueue.main.async { [weak self, weak tableView, weak window] in
                         guard let self, let tableView, let window else { return }
-                        if self.parent.isActive, !self.parent.isEditingPath, window.firstResponder !== tableView {
+                        if self.parent.isActive, !self.parent.isEditingPath, !self.parent.isPopoverOpen,
+                           window.firstResponder !== tableView {
                             window.makeFirstResponder(tableView)
                         }
                     }
@@ -445,6 +453,7 @@ final class CommanderTableView: NSTableView {
     var onCloseTab: (() -> Void)?
     var onEditPath: (() -> Void)?
     var onCycleTab: ((Bool) -> Void)?
+    var onToggleBookmarks: (() -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -492,6 +501,9 @@ final class CommanderTableView: NSTableView {
                 return true
             case "l":
                 onEditPath?()
+                return true
+            case "d":
+                onToggleBookmarks?()
                 return true
             default:
                 break

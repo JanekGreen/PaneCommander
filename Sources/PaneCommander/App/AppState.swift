@@ -30,6 +30,8 @@ final class TabState: Identifiable {
     var quickFilter: String = ""
 
     @ObservationIgnored
+    var onNavigate: (@MainActor (URL) -> Void)?
+    @ObservationIgnored
     private let fileSystem: any FileSystemProviding
     @ObservationIgnored
     private var showHiddenProvider: @MainActor () -> Bool
@@ -137,7 +139,8 @@ final class TabState: Identifiable {
 
     func navigate(to url: URL, selectingChildURL: URL? = nil) {
         let targetURL = url.standardizedFileURL
-        if targetURL != currentURL {
+        let changedDirectory = targetURL != currentURL
+        if changedDirectory {
             markedURLs.removeAll()
             quickFilter = ""
         }
@@ -148,6 +151,10 @@ final class TabState: Identifiable {
         let generation = loadGeneration
         isLoading = true
         startWatching()
+
+        if changedDirectory {
+            onNavigate?(targetURL)
+        }
 
         loadTask = Task { [weak self] in
             await self?.performLoad(
@@ -393,6 +400,7 @@ final class TabState: Identifiable {
         markedURLs.removeAll()
         quickFilter = ""
         currentURL = parentURL
+        onNavigate?(parentURL)
         await loadNow(selectingChildURL: previousChildURL)
         return true
     }
@@ -448,24 +456,28 @@ final class PaneState {
 
     @discardableResult
     func addTab(
+        initialURL: URL? = nil,
         fileSystem: any FileSystemProviding,
         showHiddenProvider: @escaping @MainActor () -> Bool,
         watcherFactory: () -> (any DirectoryWatching)?,
+        onNavigate: (@MainActor (URL) -> Void)? = nil,
         autoLoad: Bool = true
     ) -> TabState {
         let sourceTab = activeTab
+        let targetURL = (initialURL ?? sourceTab.currentURL).standardizedFileURL
         let newTab = TabState(
-            initialURL: sourceTab.currentURL,
+            initialURL: targetURL,
             sortDescriptor: sourceTab.sortDescriptor,
             fileSystem: fileSystem,
             watcher: watcherFactory(),
             showHiddenProvider: showHiddenProvider
         )
+        newTab.onNavigate = onNavigate
         tabs.append(newTab)
         cancelEditingPath(focusTable: false)
         activeTabIndex = tabs.count - 1
         if autoLoad {
-            newTab.navigate(to: sourceTab.currentURL)
+            newTab.navigate(to: targetURL)
         }
         requestTableFocus()
         return newTab
@@ -536,8 +548,17 @@ final class PaneState {
 @MainActor
 @Observable
 final class AppState {
+    static let maxRecentFolders = 10
+
     var activePane: PaneSide = .left
     var showHidden: Bool = false
+
+    // Bookmarks & Recent Folders (Phase 3)
+    var bookmarks: [Bookmark]
+    var recentFolders: [RecentFolder]
+    var isBookmarksPopoverPresented: Bool = false
+    var bookmarksPopoverTab: BookmarksPopoverTab = .search
+    var bookmarksFeedbackMessage: String?
 
     let leftPane: PaneState
     let rightPane: PaneState
@@ -547,6 +568,8 @@ final class AppState {
     @ObservationIgnored
     private let watcherFactory: @MainActor () -> (any DirectoryWatching)?
     @ObservationIgnored
+    private let bookmarksStore: any BookmarksPersisting
+    @ObservationIgnored
     private let autoLoadTabs: Bool
 
     init(
@@ -554,11 +577,21 @@ final class AppState {
         rightInitialURL: URL? = nil,
         fileSystem: any FileSystemProviding = FileSystemService(),
         watcherFactory: @escaping @MainActor () -> (any DirectoryWatching)? = { DirectoryWatcher() },
+        bookmarksStore: any BookmarksPersisting = BookmarksStore(),
         autoLoad: Bool = true
     ) {
         self.fileSystem = fileSystem
         self.watcherFactory = watcherFactory
+        self.bookmarksStore = bookmarksStore
         self.autoLoadTabs = autoLoad
+
+        if let snapshot = bookmarksStore.load() {
+            self.bookmarks = snapshot.bookmarks
+            self.recentFolders = snapshot.recentFolders
+        } else {
+            self.bookmarks = BookmarksStore.defaultBookmarks()
+            self.recentFolders = []
+        }
 
         let homeURL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
         let currentDirURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).standardizedFileURL
@@ -583,11 +616,16 @@ final class AppState {
         self.leftPane = PaneState(side: .left, initialTab: leftTab)
         self.rightPane = PaneState(side: .right, initialTab: rightTab)
 
-        let provider: @MainActor () -> Bool = { [weak self] in
+        let hiddenProvider: @MainActor () -> Bool = { [weak self] in
             self?.showHidden ?? false
         }
-        leftTab.setShowHiddenProvider(provider)
-        rightTab.setShowHiddenProvider(provider)
+        let navigateHook: @MainActor (URL) -> Void = { [weak self] url in
+            self?.recordRecentFolder(url)
+        }
+        leftTab.setShowHiddenProvider(hiddenProvider)
+        rightTab.setShowHiddenProvider(hiddenProvider)
+        leftTab.onNavigate = navigateHook
+        rightTab.onNavigate = navigateHook
 
         if autoLoad {
             leftTab.navigate(to: defaultLeft)
@@ -598,6 +636,12 @@ final class AppState {
     private func showHiddenProvider() -> @MainActor () -> Bool {
         { [weak self] in
             self?.showHidden ?? false
+        }
+    }
+
+    private func navigateCallback() -> @MainActor (URL) -> Void {
+        { [weak self] url in
+            self?.recordRecentFolder(url)
         }
     }
 
@@ -626,12 +670,14 @@ final class AppState {
     // MARK: - Tabs
 
     @discardableResult
-    func addTab(in side: PaneSide) -> TabState {
+    func addTab(in side: PaneSide, initialURL: URL? = nil) -> TabState {
         setActivePane(side)
         return pane(side).addTab(
+            initialURL: initialURL,
             fileSystem: fileSystem,
             showHiddenProvider: showHiddenProvider(),
             watcherFactory: watcherFactory,
+            onNavigate: navigateCallback(),
             autoLoad: autoLoadTabs
         )
     }
@@ -686,6 +732,177 @@ final class AppState {
     func submitPathEdit(in side: PaneSide, rawInput: String) -> Bool {
         setActivePane(side)
         return pane(side).submitPathEdit(rawInput, autoLoad: autoLoadTabs)
+    }
+
+    // MARK: - Bookmarks (⌘D)
+
+    func toggleBookmarksPopover() {
+        if isBookmarksPopoverPresented {
+            closeBookmarksPopover()
+        } else {
+            bookmarksFeedbackMessage = nil
+            bookmarksPopoverTab = .search
+            isBookmarksPopoverPresented = true
+        }
+    }
+
+    func closeBookmarksPopover() {
+        isBookmarksPopoverPresented = false
+        bookmarksFeedbackMessage = nil
+        pane(activePane).requestTableFocus()
+    }
+
+    func recordRecentFolder(_ url: URL, visitedAt: Date = Date()) {
+        let standardized = url.standardizedFileURL
+        let path = standardized.path
+        recentFolders.removeAll { $0.path == path }
+        let entry = RecentFolder(
+            label: BookmarkFormatting.defaultLabel(for: standardized),
+            path: path,
+            lastVisitedAt: visitedAt
+        )
+        recentFolders.insert(entry, at: 0)
+        if recentFolders.count > Self.maxRecentFolders {
+            recentFolders = Array(recentFolders.prefix(Self.maxRecentFolders))
+        }
+        persistBookmarks()
+    }
+
+    func filteredBookmarkItems(query: String) -> FilteredBookmarkItems {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let activePaneState = pane(activePane)
+        let bookmarkPaths = Set(bookmarks.map(\.path))
+
+        func badgeInfo(for path: String) -> (Int?, BookmarkTabBadge?) {
+            let idx = activePaneState.tabs.firstIndex {
+                $0.currentURL.standardizedFileURL.path == path
+            }
+            guard let idx else { return (nil, nil) }
+            let badge: BookmarkTabBadge = (idx == activePaneState.activeTabIndex)
+                ? .activeTab
+                : .openTab(number: idx + 1)
+            return (idx, badge)
+        }
+
+        func matches(_ label: String, _ path: String, _ shortPath: String) -> Bool {
+            guard !normalizedQuery.isEmpty else { return true }
+            return label.lowercased().contains(normalizedQuery)
+                || path.lowercased().contains(normalizedQuery)
+                || shortPath.lowercased().contains(normalizedQuery)
+        }
+
+        let favorites: [BookmarkDisplayItem] = bookmarks.compactMap { bookmark in
+            let short = BookmarkFormatting.shortPath(bookmark.path)
+            guard matches(bookmark.label, bookmark.path, short) else { return nil }
+            let (openIdx, badge) = badgeInfo(for: bookmark.path)
+            return BookmarkDisplayItem(
+                id: "bm::\(bookmark.id.uuidString)",
+                kind: .bookmark,
+                label: bookmark.label,
+                path: bookmark.path,
+                shortPath: short,
+                lastVisitedAt: nil,
+                openTabIndex: openIdx,
+                badge: badge
+            )
+        }
+
+        let recents: [BookmarkDisplayItem] = recentFolders.compactMap { recent in
+            guard !bookmarkPaths.contains(recent.path) else { return nil }
+            let short = BookmarkFormatting.shortPath(recent.path)
+            guard matches(recent.label, recent.path, short) else { return nil }
+            let (openIdx, badge) = badgeInfo(for: recent.path)
+            return BookmarkDisplayItem(
+                id: "recent::\(recent.path)",
+                kind: .recent,
+                label: recent.label,
+                path: recent.path,
+                shortPath: short,
+                lastVisitedAt: recent.lastVisitedAt,
+                openTabIndex: openIdx,
+                badge: badge
+            )
+        }
+
+        return FilteredBookmarkItems(favorites: favorites, recents: recents)
+    }
+
+    @discardableResult
+    func openBookmarkPath(_ rawPath: String, forceNewTab: Bool = false) -> BookmarkOpenOutcome {
+        let url = URL(fileURLWithPath: rawPath, isDirectory: true).standardizedFileURL
+        guard FileSystemService.isExistingDirectory(at: url) else {
+            bookmarksFeedbackMessage = "Katalog nie istnieje: \(BookmarkFormatting.shortPath(url.path))"
+            return .pathUnavailable(url.path)
+        }
+
+        let activePaneState = pane(activePane)
+        let existingIndex = activePaneState.tabs.firstIndex {
+            $0.currentURL.standardizedFileURL.path == url.path
+        }
+
+        if !forceNewTab, let existingIndex {
+            activePaneState.selectTab(at: existingIndex)
+            closeBookmarksPopover()
+            return .switchedToExistingTab(index: existingIndex)
+        }
+
+        if forceNewTab {
+            addTab(in: activePane, initialURL: url)
+            recordRecentFolder(url)
+            closeBookmarksPopover()
+            return .openedInNewTab(index: activePaneState.activeTabIndex)
+        }
+
+        if autoLoadTabs {
+            activePaneState.activeTab.navigate(to: url)
+        } else {
+            activePaneState.activeTab.currentURL = url
+        }
+        recordRecentFolder(url)
+        closeBookmarksPopover()
+        return .openedInCurrentTab
+    }
+
+    @discardableResult
+    func addCurrentDirectoryToBookmarks() -> Bool {
+        let currentURL = pane(activePane).activeTab.currentURL.standardizedFileURL
+        let path = currentURL.path
+        if bookmarks.contains(where: { $0.path == path }) {
+            bookmarksFeedbackMessage = "Katalog jest już na liście ulubionych."
+            return false
+        }
+        let bookmark = Bookmark(
+            label: BookmarkFormatting.defaultLabel(for: currentURL),
+            path: path
+        )
+        bookmarks.insert(bookmark, at: 0)
+        bookmarksFeedbackMessage = nil
+        persistBookmarks()
+        return true
+    }
+
+    func moveBookmark(at index: Int, offset: Int) {
+        let target = index + offset
+        guard index >= 0, index < bookmarks.count,
+              target >= 0, target < bookmarks.count,
+              index != target else {
+            return
+        }
+        bookmarks.swapAt(index, target)
+        bookmarksFeedbackMessage = nil
+        persistBookmarks()
+    }
+
+    func removeBookmark(at index: Int) {
+        guard index >= 0, index < bookmarks.count else { return }
+        bookmarks.remove(at: index)
+        bookmarksFeedbackMessage = nil
+        persistBookmarks()
+    }
+
+    private func persistBookmarks() {
+        let snapshot = BookmarksSnapshot(bookmarks: bookmarks, recentFolders: recentFolders)
+        try? bookmarksStore.save(snapshot)
     }
 
     // MARK: - View & Navigation

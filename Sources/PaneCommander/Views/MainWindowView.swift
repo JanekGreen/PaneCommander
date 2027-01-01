@@ -13,7 +13,37 @@ struct MainWindowView: View {
         }
         .frame(minWidth: 700, minHeight: 420)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    appState.toggleBookmarksPopover()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                        Text("Ulubione")
+                            .font(.system(size: 11.5, weight: .medium))
+                        Text("⌘D")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.secondary.opacity(appState.isBookmarksPopoverPresented ? 0.24 : 0.14))
+                    )
+                    .foregroundStyle(Color.primary)
+                }
+                .buttonStyle(.plain)
+                .help("Ulubione katalogi (⌘D)")
+                .popover(
+                    isPresented: $appState.isBookmarksPopoverPresented,
+                    arrowEdge: .bottom
+                ) {
+                    BookmarksPopoverView(appState: appState)
+                }
+
                 Button {
                     appState.toggleShowHidden()
                 } label: {
@@ -34,6 +64,12 @@ struct MainWindowView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Pokaż lub ukryj pliki ukryte (⌘.)")
+            }
+        }
+        .onChange(of: appState.isBookmarksPopoverPresented) { _, isPresented in
+            if !isPresented {
+                appState.bookmarksFeedbackMessage = nil
+                appState.pane(appState.activePane).requestTableFocus()
             }
         }
     }

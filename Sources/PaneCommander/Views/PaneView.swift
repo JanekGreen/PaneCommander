@@ -63,6 +63,7 @@ struct PaneView: View {
                 sortDescriptor: tab.sortDescriptor,
                 isActive: isActive,
                 isEditingPath: pane.isEditingPath,
+                isPopoverOpen: appState.isBookmarksPopoverPresented,
                 focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex
@@ -113,6 +114,10 @@ struct PaneView: View {
                     } else {
                         pane.selectPreviousTab()
                     }
+                },
+                onToggleBookmarks: {
+                    appState.setActivePane(side)
+                    appState.toggleBookmarksPopover()
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

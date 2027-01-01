@@ -55,6 +55,11 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut("l", modifiers: .command)
 
+                Button("Ulubione") {
+                    appState.toggleBookmarksPopover()
+                }
+                .keyboardShortcut("d", modifiers: .command)
+
                 Button("Katalog nadrzędny") {
                     appState.handleBackspaceInActivePane()
                 }
