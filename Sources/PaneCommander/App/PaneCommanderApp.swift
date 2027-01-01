@@ -110,6 +110,14 @@ struct PaneCommanderApp: App {
                     appState.requestTransfer(kind: .copy)
                 }
 
+                Button("Spakuj do ZIP (⌥F5)") {
+                    appState.requestPackZip()
+                }
+
+                Button("Rozpakuj archiwum (⌥F9)") {
+                    appState.requestUnpackArchive()
+                }
+
                 Button("Przenieś (F6)") {
                     appState.requestTransfer(kind: .move)
                 }

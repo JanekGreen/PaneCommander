@@ -5,6 +5,9 @@ enum FileOperationKind: String, Sendable, Equatable {
     case move
     case trash
     case deletePermanently
+    case packZip
+    case unpackArchive
+    case extractArchiveEntries
 
     var displayTitle: String {
         switch self {
@@ -12,6 +15,9 @@ enum FileOperationKind: String, Sendable, Equatable {
         case .move: return "Przenoszenie"
         case .trash: return "Do Kosza"
         case .deletePermanently: return "Trwałe usuwanie"
+        case .packZip: return "Pakowanie ZIP"
+        case .unpackArchive: return "Rozpakowywanie"
+        case .extractArchiveEntries: return "Wypakowywanie z archiwum"
         }
     }
 
@@ -21,6 +27,9 @@ enum FileOperationKind: String, Sendable, Equatable {
         case .move: return "Przenoszenie"
         case .trash: return "Kosz"
         case .deletePermanently: return "Usuwanie"
+        case .packZip: return "Pakowanie"
+        case .unpackArchive: return "Rozpakowywanie"
+        case .extractArchiveEntries: return "Wypakowywanie"
         }
     }
 
@@ -99,6 +108,12 @@ struct TransferConflictPrompt: Identifiable {
     let destinationDirectory: URL
     let conflictingNames: [String]
     let sourceSide: PaneSide
+    var archiveURL: URL? = nil
+    var archiveExtractionEntries: [String]? = nil
+
+    var isArchiveExtraction: Bool {
+        kind == .extractArchiveEntries && archiveURL != nil && archiveExtractionEntries != nil
+    }
 }
 
 struct NewItemPrompt: Identifiable {

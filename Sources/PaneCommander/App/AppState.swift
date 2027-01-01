@@ -28,6 +28,11 @@ final class TabState: Identifiable {
     var cursorIndex: Int = 0
     var markedURLs: Set<URL> = []
     var quickFilter: String = ""
+    var archiveLocation: ArchiveLocation?
+
+    var isInsideArchive: Bool {
+        archiveLocation != nil
+    }
 
     @ObservationIgnored
     var onNavigate: (@MainActor (URL) -> Void)?
@@ -66,6 +71,9 @@ final class TabState: Identifiable {
     }
 
     var displayTitle: String {
+        if let archiveLocation {
+            return archiveLocation.displayTitle
+        }
         let standardized = currentURL.standardizedFileURL.path
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
         if standardized == home {
@@ -139,7 +147,9 @@ final class TabState: Identifiable {
 
     func navigate(to url: URL, selectingChildURL: URL? = nil) {
         let targetURL = url.standardizedFileURL
-        let changedDirectory = targetURL != currentURL
+        let wasInsideArchive = archiveLocation != nil
+        archiveLocation = nil
+        let changedDirectory = targetURL != currentURL || wasInsideArchive
         if changedDirectory {
             markedURLs.removeAll()
             quickFilter = ""
@@ -165,7 +175,100 @@ final class TabState: Identifiable {
         }
     }
 
+    func enterArchive(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) {
+        let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
+        archiveLocation = targetLocation
+        currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
+        markedURLs.removeAll()
+        quickFilter = ""
+        errorMessage = nil
+
+        loadTask?.cancel()
+        watcherReloadTask?.cancel()
+        watcher?.stop()
+        loadGeneration &+= 1
+        let generation = loadGeneration
+        isLoading = true
+
+        loadTask = Task { [weak self] in
+            await self?.performArchiveLoad(
+                location: targetLocation,
+                generation: generation,
+                selectingEntryName: selectingEntryName
+            )
+        }
+    }
+
+    func loadArchiveNow(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) async {
+        let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
+        archiveLocation = targetLocation
+        currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
+        markedURLs.removeAll()
+        quickFilter = ""
+        errorMessage = nil
+
+        loadTask?.cancel()
+        watcherReloadTask?.cancel()
+        watcher?.stop()
+        loadGeneration &+= 1
+        let generation = loadGeneration
+        isLoading = true
+
+        await performArchiveLoad(
+            location: targetLocation,
+            generation: generation,
+            selectingEntryName: selectingEntryName
+        )
+    }
+
+    private func performArchiveLoad(
+        location: ArchiveLocation,
+        generation: UInt64,
+        selectingEntryName: String?
+    ) async {
+        do {
+            let entries = try await Task.detached(priority: .userInitiated) {
+                try ArchiveService.listDirectory(in: location.archiveURL, innerPath: location.innerPath)
+            }.value
+            guard !Task.isCancelled, generation == loadGeneration else { return }
+            rawEntries = entries
+            errorMessage = nil
+            isLoading = false
+            let focusURL = selectingEntryName.map { name in
+                location.archiveURL
+                    .appendingPathComponent(location.appending(name).innerPath)
+                    .standardizedFileURL
+            }
+            recomputeVisibleEntries(preferredFocusURL: focusURL, preservingCurrentFocus: false)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, generation == loadGeneration else { return }
+            rawEntries = []
+            errorMessage = error.localizedDescription
+            isLoading = false
+            recomputeVisibleEntries(preferredFocusURL: nil, preservingCurrentFocus: false)
+        }
+    }
+
     func reload(preservingFocus: Bool = true) {
+        if let archiveLocation {
+            let focusName = preservingFocus ? currentEntry?.name : nil
+            loadTask?.cancel()
+            watcherReloadTask?.cancel()
+            loadGeneration &+= 1
+            let generation = loadGeneration
+            isLoading = true
+            loadTask = Task { [weak self] in
+                await self?.performArchiveLoad(
+                    location: archiveLocation,
+                    generation: generation,
+                    selectingEntryName: focusName == ".." ? nil : focusName
+                )
+            }
+            return
+        }
+
         let focusURL = preservingFocus ? currentEntry?.url.standardizedFileURL : nil
         loadTask?.cancel()
         watcherReloadTask?.cancel()
@@ -199,7 +302,7 @@ final class TabState: Identifiable {
     }
 
     private func reloadFromWatcher() {
-        guard !isLoading else { return }
+        guard !isLoading, !isInsideArchive else { return }
         watcherReloadTask?.cancel()
         let generation = loadGeneration
         let targetURL = currentURL
@@ -292,7 +395,13 @@ final class TabState: Identifiable {
         let sorted = FileSortDescriptor.sort(filtered, by: sortDescriptor)
 
         var result: [FileEntry] = []
-        if let parentURL = FileSystemService.parentURL(of: currentURL) {
+        if let archiveLocation {
+            let parentTarget = archiveLocation.parentLocation.map { loc in
+                loc.innerPath.isEmpty ? loc.archiveURL : loc.archiveURL.appendingPathComponent(loc.innerPath)
+            } ?? archiveLocation.archiveURL.deletingLastPathComponent()
+            result.reserveCapacity(sorted.count + 1)
+            result.append(FileEntry.parentLink(to: parentTarget))
+        } else if let parentURL = FileSystemService.parentURL(of: currentURL) {
             result.reserveCapacity(sorted.count + 1)
             result.append(FileEntry.parentLink(to: parentURL))
         }
@@ -384,6 +493,21 @@ final class TabState: Identifiable {
 
     @discardableResult
     func navigateToParent() -> Bool {
+        if let archiveLocation {
+            if let parentLoc = archiveLocation.parentLocation {
+                enterArchive(
+                    at: parentLoc.archiveURL,
+                    innerPath: parentLoc.innerPath,
+                    selectingEntryName: archiveLocation.innerComponents.last
+                )
+            } else {
+                navigate(
+                    to: archiveLocation.archiveURL.deletingLastPathComponent(),
+                    selectingChildURL: archiveLocation.archiveURL
+                )
+            }
+            return true
+        }
         guard let parentURL = FileSystemService.parentURL(of: currentURL) else {
             return false
         }
@@ -393,6 +517,25 @@ final class TabState: Identifiable {
     }
 
     func navigateToParentNow() async -> Bool {
+        if let archiveLocation {
+            if let parentLoc = archiveLocation.parentLocation {
+                await loadArchiveNow(
+                    at: parentLoc.archiveURL,
+                    innerPath: parentLoc.innerPath,
+                    selectingEntryName: archiveLocation.innerComponents.last
+                )
+            } else {
+                let archiveURL = archiveLocation.archiveURL
+                let parentDir = archiveURL.deletingLastPathComponent().standardizedFileURL
+                self.archiveLocation = nil
+                markedURLs.removeAll()
+                quickFilter = ""
+                currentURL = parentDir
+                onNavigate?(parentDir)
+                await loadNow(selectingChildURL: archiveURL)
+            }
+            return true
+        }
         guard let parentURL = FileSystemService.parentURL(of: currentURL) else {
             return false
         }
@@ -581,9 +724,12 @@ final class AppState {
     var operationJobs: [FileOperationJob] = []
     var isQueuePopoverPresented: Bool = false
     var isShiftPressed: Bool = false
+    var isOptionPressed: Bool = false
     var newItemPrompt: NewItemPrompt?
     var deletePrompt: DeletePrompt?
     var transferConflictPrompt: TransferConflictPrompt?
+    var packArchivePrompt: PackArchivePrompt?
+    var unpackArchivePrompt: UnpackArchivePrompt?
     var toastMessage: String?
 
     // QuickLook, Terminal & Search (Phase 5)
@@ -625,6 +771,8 @@ final class AppState {
             || newItemPrompt != nil
             || deletePrompt != nil
             || transferConflictPrompt != nil
+            || packArchivePrompt != nil
+            || unpackArchivePrompt != nil
     }
 
     init(
@@ -1019,13 +1167,58 @@ final class AppState {
         let srcSide = activePane
         let dstSide = srcSide.opposite
         let srcTab = pane(srcSide).activeTab
-        let dstURL = pane(dstSide).activeTab.currentURL.standardizedFileURL
+        let dstTab = pane(dstSide).activeTab
+        let dstURL = dstTab.currentURL.standardizedFileURL
         let targets = actionTargets(in: srcSide)
 
         guard !targets.isEmpty else {
             showToast("Wybierz plik lub folder do operacji.")
             return
         }
+
+        if dstTab.isInsideArchive {
+            showToast("Panel docelowy jest wewnątrz archiwum (tylko odczyt).")
+            return
+        }
+
+        // Copying from inside an archive extracts selected entries directly to the opposite pane.
+        if let archiveLoc = srcTab.archiveLocation {
+            if kind == .move {
+                showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+                return
+            }
+            let entryPaths = targets.compactMap(\.archiveEntryPath)
+            guard !entryPaths.isEmpty else {
+                showToast("Nie udało się odczytać ścieżek wewnątrz archiwum.")
+                return
+            }
+            let fakeSources = targets.map { URL(fileURLWithPath: $0.name) }
+            let conflicts = FileOperationHelpers.detectConflicts(sources: fakeSources, destinationDirectory: dstURL)
+            if !conflicts.isEmpty {
+                transferConflictPrompt = TransferConflictPrompt(
+                    kind: .extractArchiveEntries,
+                    sourceURLs: [archiveLoc.archiveURL],
+                    destinationDirectory: dstURL,
+                    conflictingNames: conflicts,
+                    sourceSide: srcSide,
+                    archiveURL: archiveLoc.archiveURL,
+                    archiveExtractionEntries: entryPaths
+                )
+                return
+            }
+            srcTab.markedURLs.removeAll()
+            let queue = operationQueue
+            Task {
+                await queue.enqueueExtractArchiveEntries(
+                    archiveURL: archiveLoc.archiveURL,
+                    entryPaths: entryPaths,
+                    destinationDirectory: dstURL,
+                    conflictResolution: .overwrite
+                )
+            }
+            return
+        }
+
         if kind == .move && srcTab.currentURL.standardizedFileURL == dstURL {
             showToast("Oba panele wskazują ten sam katalog.")
             return
@@ -1056,13 +1249,28 @@ final class AppState {
     func confirmTransferWithResolution(_ resolution: NameConflictResolution) {
         guard let prompt = transferConflictPrompt else { return }
         transferConflictPrompt = nil
-        enqueueTransfer(
-            kind: prompt.kind,
-            sourceURLs: prompt.sourceURLs,
-            destinationDirectory: prompt.destinationDirectory,
-            resolution: resolution,
-            sourceSide: prompt.sourceSide
-        )
+        if prompt.isArchiveExtraction,
+           let archiveURL = prompt.archiveURL,
+           let entryPaths = prompt.archiveExtractionEntries {
+            pane(prompt.sourceSide).activeTab.markedURLs.removeAll()
+            let queue = operationQueue
+            Task {
+                await queue.enqueueExtractArchiveEntries(
+                    archiveURL: archiveURL,
+                    entryPaths: entryPaths,
+                    destinationDirectory: prompt.destinationDirectory,
+                    conflictResolution: resolution
+                )
+            }
+        } else {
+            enqueueTransfer(
+                kind: prompt.kind,
+                sourceURLs: prompt.sourceURLs,
+                destinationDirectory: prompt.destinationDirectory,
+                resolution: resolution,
+                sourceSide: prompt.sourceSide
+            )
+        }
         pane(activePane).requestTableFocus()
     }
 
@@ -1092,7 +1300,12 @@ final class AppState {
 
     func requestNewItem(isFile: Bool) {
         let side = activePane
-        let dirURL = pane(side).activeTab.currentURL.standardizedFileURL
+        let tab = pane(side).activeTab
+        if let archiveLoc = tab.archiveLocation {
+            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            return
+        }
+        let dirURL = tab.currentURL.standardizedFileURL
         newItemPrompt = NewItemPrompt(directoryURL: dirURL, isFile: isFile, paneSide: side)
     }
 
@@ -1120,6 +1333,10 @@ final class AppState {
 
     func requestInlineRename() {
         let targetPane = pane(activePane)
+        if let archiveLoc = targetPane.activeTab.archiveLocation {
+            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            return
+        }
         guard let entry = targetPane.activeTab.currentEntry, !entry.isParentLink else {
             showToast("Wybierz plik lub folder do zmiany nazwy.")
             return
@@ -1152,12 +1369,131 @@ final class AppState {
 
     func requestDelete(permanentOnly: Bool) {
         let side = activePane
+        if let archiveLoc = pane(side).activeTab.archiveLocation {
+            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            return
+        }
         let targets = actionTargets(in: side)
         guard !targets.isEmpty else {
             showToast("Wybierz plik lub folder do usunięcia.")
             return
         }
         deletePrompt = DeletePrompt(targets: targets, permanentOnly: permanentOnly, paneSide: side)
+    }
+
+    // MARK: - Archives (Phase 6: ⌥F5 / ⌥F9)
+
+    func requestPackZip() {
+        let srcSide = activePane
+        let srcTab = pane(srcSide).activeTab
+        if let archiveLoc = srcTab.archiveLocation {
+            showToast("Nie można pakować z wnętrza archiwum \(archiveLoc.format.badgeLabel).")
+            return
+        }
+        let targets = actionTargets(in: srcSide)
+        guard !targets.isEmpty else {
+            showToast("Wybierz pliki lub foldery do spakowania.")
+            return
+        }
+
+        let dstTab = pane(srcSide.opposite).activeTab
+        let oppositeDir = dstTab.isInsideArchive ? srcTab.currentURL : dstTab.currentURL
+        let defaultName: String
+        if targets.count == 1 {
+            let item = targets[0]
+            let stem = item.isDirectory ? item.name : item.url.deletingPathExtension().lastPathComponent
+            defaultName = "\(stem.isEmpty ? item.name : stem).zip"
+        } else {
+            defaultName = "\(srcTab.displayTitle == "~" ? "archive" : srcTab.displayTitle).zip"
+        }
+
+        packArchivePrompt = PackArchivePrompt(
+            sourceURLs: targets.map(\.url),
+            sourceDirectory: srcTab.currentURL.standardizedFileURL,
+            oppositeDirectory: oppositeDir.standardizedFileURL,
+            defaultArchiveName: defaultName,
+            sourceSide: srcSide
+        )
+    }
+
+    func confirmPackZip(archiveName rawName: String, useOppositePane: Bool) -> String? {
+        guard let prompt = packArchivePrompt else { return nil }
+        var trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return "Nazwa archiwum nie może być pusta."
+        }
+        if !trimmed.lowercased().hasSuffix(".zip") {
+            trimmed += ".zip"
+        }
+        if case .failure(let error) = FileOperationHelpers.validateItemName(trimmed) {
+            return error.localizedDescription
+        }
+
+        let targetDir = useOppositePane ? prompt.oppositeDirectory : prompt.sourceDirectory
+        let destZipURL = targetDir.appendingPathComponent(trimmed).standardizedFileURL
+        packArchivePrompt = nil
+        pane(prompt.sourceSide).activeTab.markedURLs.removeAll()
+
+        let queue = operationQueue
+        Task {
+            await queue.enqueuePackZip(
+                sourceURLs: prompt.sourceURLs,
+                destinationZipURL: destZipURL,
+                conflictResolution: .overwrite
+            )
+        }
+        pane(activePane).requestTableFocus()
+        return nil
+    }
+
+    func cancelPackArchivePrompt() {
+        packArchivePrompt = nil
+        pane(activePane).requestTableFocus()
+    }
+
+    func requestUnpackArchive() {
+        let srcSide = activePane
+        let srcTab = pane(srcSide).activeTab
+        if srcTab.isInsideArchive {
+            showToast("Użyj F5, aby wypakować zaznaczone pliki z wnętrza archiwum.")
+            return
+        }
+        guard let entry = srcTab.currentEntry, !entry.isParentLink else {
+            showToast("Wybierz archiwum .zip lub .rar do rozpakowania.")
+            return
+        }
+        guard entry.isArchive else {
+            showToast("Plik „\(entry.name)” nie jest archiwum .zip ani .rar.")
+            return
+        }
+
+        let dstTab = pane(srcSide.opposite).activeTab
+        let destDir = dstTab.isInsideArchive ? srcTab.currentURL : dstTab.currentURL
+        let stem = entry.url.deletingPathExtension().lastPathComponent
+        unpackArchivePrompt = UnpackArchivePrompt(
+            archiveURL: entry.url.standardizedFileURL,
+            destinationDirectory: destDir.standardizedFileURL,
+            defaultSubfolderName: stem.isEmpty ? "wypakowane" : stem,
+            sourceSide: srcSide
+        )
+    }
+
+    func confirmUnpackArchive(intoSubfolder: Bool) {
+        guard let prompt = unpackArchivePrompt else { return }
+        unpackArchivePrompt = nil
+        let targetDir = intoSubfolder
+            ? prompt.destinationDirectory.appendingPathComponent(prompt.defaultSubfolderName, isDirectory: true).standardizedFileURL
+            : prompt.destinationDirectory.standardizedFileURL
+        let queue = operationQueue
+        Task {
+            await queue.enqueueUnpackArchive(archiveURL: prompt.archiveURL, destinationDirectory: targetDir)
+        }
+        pane(activePane).requestTableFocus()
+    }
+
+    func cancelUnpackArchivePrompt() {
+        unpackArchivePrompt = nil
+        pane(activePane).requestTableFocus()
     }
 
     func confirmDelete(permanent: Bool) {
@@ -1212,7 +1548,10 @@ final class AppState {
     // MARK: - QuickLook, Terminal & Search (Phase 5)
 
     func quickLookTargetURL() -> URL? {
-        guard let entry = pane(activePane).activeTab.currentEntry, !entry.isParentLink else {
+        let tab = pane(activePane).activeTab
+        guard !tab.isInsideArchive,
+              let entry = tab.currentEntry,
+              !entry.isParentLink else {
             return nil
         }
         return entry.url.standardizedFileURL
@@ -1315,6 +1654,15 @@ final class AppState {
 
         if entry.isParentLink {
             tab.navigateToParent()
+        } else if let archiveLoc = tab.archiveLocation {
+            if entry.isDirectory {
+                let nextLoc = archiveLoc.appending(entry.name)
+                tab.enterArchive(at: nextLoc.archiveURL, innerPath: nextLoc.innerPath)
+            } else {
+                showToast("Plik wewnątrz archiwum \(archiveLoc.format.badgeLabel) (tylko odczyt). Użyj F5, aby wypakować.")
+            }
+        } else if entry.isArchive {
+            tab.enterArchive(at: entry.url)
         } else if entry.isDirectory {
             tab.navigate(to: entry.url)
         } else {

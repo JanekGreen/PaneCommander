@@ -6,6 +6,18 @@ struct BreadcrumbSegment: Identifiable, Sendable, Equatable, Hashable {
     let url: URL
 }
 
+struct ArchiveBreadcrumbSegment: Identifiable, Sendable, Equatable {
+    enum Target: Equatable, Sendable {
+        case diskDirectory(URL)
+        case archive(ArchiveLocation)
+    }
+
+    let id: String
+    let title: String
+    let target: Target
+    let isArchiveBoundary: Bool
+}
+
 enum PathValidationError: LocalizedError, Sendable, Equatable {
     case empty
     case doesNotExist(String)
@@ -77,5 +89,42 @@ enum PathResolver {
             return .failure(.notADirectory(candidate.path))
         }
         return .success(candidate)
+    }
+
+    static func archiveSegments(for location: ArchiveLocation) -> [ArchiveBreadcrumbSegment] {
+        let parentURL = location.archiveURL.deletingLastPathComponent().standardizedFileURL
+        var result = segments(for: parentURL).map { seg in
+            ArchiveBreadcrumbSegment(
+                id: "disk::\(seg.url.path)",
+                title: seg.title,
+                target: .diskDirectory(seg.url),
+                isArchiveBoundary: false
+            )
+        }
+
+        let rootLocation = ArchiveLocation(archiveURL: location.archiveURL, innerPath: "")
+        result.append(
+            ArchiveBreadcrumbSegment(
+                id: "archive::\(location.archiveURL.path)::",
+                title: location.archiveURL.lastPathComponent,
+                target: .archive(rootLocation),
+                isArchiveBoundary: true
+            )
+        )
+
+        var current = rootLocation
+        for component in location.innerComponents {
+            current = current.appending(component)
+            result.append(
+                ArchiveBreadcrumbSegment(
+                    id: "archive::\(location.archiveURL.path)::\(current.innerPath)",
+                    title: component,
+                    target: .archive(current),
+                    isArchiveBoundary: false
+                )
+            )
+        }
+
+        return result
     }
 }

@@ -7,6 +7,7 @@ struct FunctionKeyBar: View {
 
     var body: some View {
         let shift = appState.isShiftPressed
+        let option = appState.isOptionPressed
 
         VStack(spacing: 0) {
             Divider()
@@ -22,11 +23,17 @@ struct FunctionKeyBar: View {
                 .help("Podgląd QuickLook (F3)")
 
                 fnButton(
-                    key: "F5",
-                    label: "Kopiuj",
+                    key: option ? "⌥F5" : "F5",
+                    label: option ? "Spakuj ZIP" : "Kopiuj",
                     isEnabled: true,
                     isDestructive: false,
-                    action: { appState.requestTransfer(kind: .copy) }
+                    action: {
+                        if option {
+                            appState.requestPackZip()
+                        } else {
+                            appState.requestTransfer(kind: .copy)
+                        }
+                    }
                 )
 
                 fnButton(
@@ -60,13 +67,19 @@ struct FunctionKeyBar: View {
                 )
 
                 fnButton(
-                    key: "F12",
-                    label: "Terminal",
+                    key: option ? "⌥F9" : "F12",
+                    label: option ? "Rozpakuj" : "Terminal",
                     isEnabled: true,
                     isDestructive: false,
-                    action: { appState.openTerminalInActivePane() }
+                    action: {
+                        if option {
+                            appState.requestUnpackArchive()
+                        } else {
+                            appState.openTerminalInActivePane()
+                        }
+                    }
                 )
-                .help("Otwórz w Terminalu (F12)")
+                .help(option ? "Rozpakuj archiwum ZIP/RAR (⌥F9)" : "Otwórz w Terminalu (F12)")
             }
             .padding(.horizontal, 8)
             .frame(height: 32)
@@ -76,9 +89,13 @@ struct FunctionKeyBar: View {
             if flagsMonitor == nil {
                 flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
                     let shiftActive = event.modifierFlags.contains(.shift)
+                    let optionActive = event.modifierFlags.contains(.option)
                     Task { @MainActor in
                         if appState.isShiftPressed != shiftActive {
                             appState.isShiftPressed = shiftActive
+                        }
+                        if appState.isOptionPressed != optionActive {
+                            appState.isOptionPressed = optionActive
                         }
                     }
                     return event

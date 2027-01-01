@@ -162,6 +162,14 @@ struct PaneView: View {
                 onOpenSearch: {
                     appState.setActivePane(side)
                     appState.openSearchPalette()
+                },
+                onPackZip: {
+                    appState.setActivePane(side)
+                    appState.requestPackZip()
+                },
+                onUnpackArchive: {
+                    appState.setActivePane(side)
+                    appState.requestUnpackArchive()
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

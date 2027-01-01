@@ -13,7 +13,10 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "PaneCommander",
-            path: "Sources/PaneCommander"
+            path: "Sources/PaneCommander",
+            resources: [
+                .copy("Resources/bin")
+            ]
         ),
         .testTarget(
             name: "PaneCommanderTests",

@@ -18,6 +18,69 @@ struct FileEntry: Identifiable, Sendable, Equatable, Hashable {
     let isParentLink: Bool
     let isSymlink: Bool
     let contentType: UTType?
+    let archiveEntryPath: String?
+
+    init(
+        url: URL,
+        name: String,
+        ext: String,
+        size: Int64?,
+        createdAt: Date?,
+        modifiedAt: Date?,
+        isDirectory: Bool,
+        isHidden: Bool,
+        isArchive: Bool,
+        isParentLink: Bool,
+        isSymlink: Bool,
+        contentType: UTType?,
+        archiveEntryPath: String? = nil
+    ) {
+        self.url = url
+        self.name = name
+        self.ext = ext
+        self.size = size
+        self.createdAt = createdAt
+        self.modifiedAt = modifiedAt
+        self.isDirectory = isDirectory
+        self.isHidden = isHidden
+        self.isArchive = isArchive
+        self.isParentLink = isParentLink
+        self.isSymlink = isSymlink
+        self.contentType = contentType
+        self.archiveEntryPath = archiveEntryPath
+    }
+
+    static func archiveEntry(
+        archiveURL: URL,
+        entryPath: String,
+        name: String,
+        size: Int64,
+        modifiedAt: Date?,
+        isDirectory: Bool
+    ) -> FileEntry {
+        let standardizedArchive = archiveURL.standardizedFileURL
+        let normalizedPath = ArchiveLocation.normalize(entryPath)
+        let syntheticURL = standardizedArchive.appendingPathComponent(normalizedPath).standardizedFileURL
+        let ext = isDirectory ? "" : (name as NSString).pathExtension
+        let isHidden = name.hasPrefix(".")
+        let contentType: UTType? = isDirectory ? .folder : (ext.isEmpty ? .data : UTType(filenameExtension: ext))
+
+        return FileEntry(
+            url: syntheticURL,
+            name: name,
+            ext: ext,
+            size: isDirectory ? nil : size,
+            createdAt: nil,
+            modifiedAt: modifiedAt,
+            isDirectory: isDirectory,
+            isHidden: isHidden,
+            isArchive: false,
+            isParentLink: false,
+            isSymlink: false,
+            contentType: contentType,
+            archiveEntryPath: normalizedPath
+        )
+    }
 
     static let coreResourceKeySet: Set<URLResourceKey> = [
         .nameKey,
@@ -72,7 +135,7 @@ struct FileEntry: Identifiable, Sendable, Equatable, Hashable {
 
         let ext = extractExtension(from: url, isDirectory: isDirectory, isPackage: isPackage)
         let isHidden = (values?.isHidden ?? false) || name.hasPrefix(".")
-        let isArchive = !isDirectory && ext.lowercased() == "zip"
+        let isArchive = !isDirectory && ArchiveFormat.detect(for: url) != nil
         let size = isDirectory ? nil : values?.fileSize.map(Int64.init)
 
         return FileEntry(

@@ -174,6 +174,28 @@ struct MainWindowView: View {
                 }
             )
         }
+        .sheet(item: $appState.packArchivePrompt) { prompt in
+            PackArchiveSheet(
+                prompt: prompt,
+                onConfirm: { name, useOpposite in
+                    appState.confirmPackZip(archiveName: name, useOppositePane: useOpposite)
+                },
+                onCancel: {
+                    appState.cancelPackArchivePrompt()
+                }
+            )
+        }
+        .sheet(item: $appState.unpackArchivePrompt) { prompt in
+            UnpackArchiveSheet(
+                prompt: prompt,
+                onConfirm: { intoSubfolder in
+                    appState.confirmUnpackArchive(intoSubfolder: intoSubfolder)
+                },
+                onCancel: {
+                    appState.cancelUnpackArchivePrompt()
+                }
+            )
+        }
     }
 
     private var queueToolbarButton: some View {

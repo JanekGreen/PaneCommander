@@ -28,6 +28,20 @@ final class IconProvider {
             return parentIcon
         }
 
+        if entry.archiveEntryPath != nil {
+            let utType: UTType = entry.isDirectory ? .folder : (entry.contentType ?? .data)
+            let key = "archive::\(utType.identifier)"
+            if let cached = typeCache[key] {
+                return cached
+            }
+            if typeCache.count >= Self.maxCacheEntries {
+                typeCache.removeAll(keepingCapacity: true)
+            }
+            let sizedIcon = Self.makeSizedCopy(of: NSWorkspace.shared.icon(for: utType))
+            typeCache[key] = sizedIcon
+            return sizedIcon
+        }
+
         if let contentType = entry.contentType, !Self.requiresPathIcon(entry: entry, contentType: contentType) {
             let key = contentType.identifier
             if let cached = typeCache[key] {

@@ -74,9 +74,7 @@ struct BreadcrumbsBar: View {
     }
 
     private var breadcrumbDisplay: some View {
-        let segments = PathResolver.segments(for: tab.currentURL)
-
-        return HStack(spacing: 4) {
+        HStack(spacing: 4) {
             Button {
                 appState.setActivePane(side)
                 tab.navigateToParent()
@@ -87,64 +85,13 @@ struct BreadcrumbsBar: View {
                     .frame(width: 20, height: 20)
             }
             .buttonStyle(.borderless)
-            .disabled(FileSystemService.parentURL(of: tab.currentURL) == nil)
+            .disabled(!tab.isInsideArchive && FileSystemService.parentURL(of: tab.currentURL) == nil)
             .help("Katalog nadrzędny (Backspace)")
 
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
-                            if index > 1 {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 8.5, weight: .semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.horizontal, 1)
-                            }
-
-                            let isLast = index == segments.count - 1
-                            Button {
-                                appState.setActivePane(side)
-                                if !isLast {
-                                    tab.navigate(to: segment.url)
-                                }
-                                pane.requestTableFocus()
-                            } label: {
-                                Text(segment.title)
-                                    .font(.system(size: 11.5, weight: isLast ? .semibold : .regular))
-                                    .foregroundStyle(isLast ? (isActivePane ? .primary : .secondary) : .secondary)
-                                    .padding(.horizontal, segment.title == "/" ? 3 : 4)
-                                    .padding(.vertical, 2)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .id(segment.id)
-                        }
-
-                        Color.clear
-                            .frame(width: 8, height: 20)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                appState.beginEditingPath(in: side)
-                            }
-                    }
-                }
-                .onChange(of: tab.currentURL) { _, newURL in
-                    if let lastID = PathResolver.segments(for: newURL).last?.id {
-                        withAnimation(.easeOut(duration: 0.12)) {
-                            proxy.scrollTo(lastID, anchor: .trailing)
-                        }
-                    }
-                }
-                .onAppear {
-                    if let lastID = segments.last?.id {
-                        proxy.scrollTo(lastID, anchor: .trailing)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                appState.beginEditingPath(in: side)
+            if let archiveLoc = tab.archiveLocation {
+                archiveBreadcrumbTrail(archiveLoc)
+            } else {
+                diskBreadcrumbTrail
             }
 
             if tab.isLoading {
@@ -164,6 +111,142 @@ struct BreadcrumbsBar: View {
             }
             .buttonStyle(.plain)
             .help("Edytuj ścieżkę (⌘L)")
+        }
+    }
+
+    @ViewBuilder
+    private func archiveBreadcrumbTrail(_ archiveLoc: ArchiveLocation) -> some View {
+        let segments = PathResolver.archiveSegments(for: archiveLoc)
+        let badgeColor: Color = archiveLoc.format == .rar ? .purple : .orange
+
+        Text(archiveLoc.format.badgeLabel)
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .foregroundStyle(badgeColor)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(badgeColor.opacity(0.16))
+            )
+
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
+                        if index > 1 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 1)
+                        }
+
+                        let isLast = index == segments.count - 1
+                        Button {
+                            appState.setActivePane(side)
+                            if !isLast {
+                                switch segment.target {
+                                case .diskDirectory(let url):
+                                    tab.navigate(to: url)
+                                case .archive(let loc):
+                                    tab.enterArchive(at: loc.archiveURL, innerPath: loc.innerPath)
+                                }
+                            }
+                            pane.requestTableFocus()
+                        } label: {
+                            Text(segment.title)
+                                .font(.system(size: 11.5, weight: (isLast || segment.isArchiveBoundary) ? .semibold : .regular))
+                                .foregroundStyle(archiveSegmentColor(segment: segment, isLast: isLast, format: archiveLoc.format))
+                                .padding(.horizontal, segment.title == "/" ? 3 : 4)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .id(segment.id)
+                    }
+                }
+            }
+            .onChange(of: tab.archiveLocation) { _, newLoc in
+                if let newLoc, let lastID = PathResolver.archiveSegments(for: newLoc).last?.id {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        proxy.scrollTo(lastID, anchor: .trailing)
+                    }
+                }
+            }
+            .onAppear {
+                if let lastID = segments.last?.id {
+                    proxy.scrollTo(lastID, anchor: .trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func archiveSegmentColor(segment: ArchiveBreadcrumbSegment, isLast: Bool, format: ArchiveFormat) -> Color {
+        if isLast {
+            return isActivePane ? .primary : .secondary
+        }
+        let accent: Color = format == .rar ? .purple : .orange
+        return segment.isArchiveBoundary ? accent : .secondary
+    }
+
+    private var diskBreadcrumbTrail: some View {
+        let segments = PathResolver.segments(for: tab.currentURL)
+
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
+                        if index > 1 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 1)
+                        }
+
+                        let isLast = index == segments.count - 1
+                        Button {
+                            appState.setActivePane(side)
+                            if !isLast {
+                                tab.navigate(to: segment.url)
+                            }
+                            pane.requestTableFocus()
+                        } label: {
+                            Text(segment.title)
+                                .font(.system(size: 11.5, weight: isLast ? .semibold : .regular))
+                                .foregroundStyle(isLast ? (isActivePane ? .primary : .secondary) : .secondary)
+                                .padding(.horizontal, segment.title == "/" ? 3 : 4)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .id(segment.id)
+                    }
+
+                    Color.clear
+                        .frame(width: 8, height: 20)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            appState.beginEditingPath(in: side)
+                        }
+                }
+            }
+            .onChange(of: tab.currentURL) { _, newURL in
+                if let lastID = PathResolver.segments(for: newURL).last?.id {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        proxy.scrollTo(lastID, anchor: .trailing)
+                    }
+                }
+            }
+            .onAppear {
+                if let lastID = segments.last?.id {
+                    proxy.scrollTo(lastID, anchor: .trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            appState.beginEditingPath(in: side)
         }
     }
 }

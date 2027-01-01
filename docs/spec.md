@@ -9,7 +9,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS (Apple Sil
 * **Platforma:** macOS 15+ (Apple Silicon native, `arm64`).
 * **Technologia:** natywny **Swift + SwiftUI**, z wykorzystaniem komponentów **AppKit** tam, gdzie ma to kluczowe znaczenie dla wydajności lub natywności (`NSTableView` do list plików 120 Hz, `QLPreviewPanel` do QuickLook, `NSMetadataQuery` do Spotlight).
 * **Filozofia UI:** natywny minimalizm macOS — brak paska bocznego (sidebara), brak zbędnych ikon i przeładowanych pasków narzędzi, subtelna typografia systemowa (`SF Pro` + `SF Mono` / `tabular-nums` dla rozmiarów i dat), pełne wsparcie dla systemowego trybu jasnego i ciemnego.
-* **Klawiszologia:** układ inspirowany Total Commanderem (`Tab`, `Spacja`, `F3`, `F5`, `F6`, `F7`, `F8`, `F12`) połączony z naturalnymi skrótami macOS (`⌘D`, `⌘F`, `⌘.`, `⌘L`, `⌘T`, `⌘W`).
+* **Klawiszologia:** układ inspirowany Total Commanderem (`Tab`, `Spacja`, `F3`, `F5`, `⌥F5`, `F6`, `F7`, `F8`, `⌥F9`, `F12`) połączony z naturalnymi skrótami macOS (`⌘D`, `⌘F`, `⌘.`, `⌘L`, `⌘T`, `⌘W`).
 
 ---
 
@@ -30,7 +30,7 @@ Minimalistyczny, zintegrowany z kontrolkami okna macOS:
 * Wyraźne wizualne rozróżnienie **aktywnego panelu** (subtelna górna linia akcentu + aktywny fokus wiersza w kolorze systemowym `accentColor`) i **nieaktywnego panelu** (przygaszone tło zaznaczenia, jak w natywnym `NSTableView`).
 * Każdy panel zawiera niezależnie:
   1. **Pasek zakładek (Tabs):** wiele kart na panel, przycisk `+` (`⌘T`), zamykanie `×` (`⌘W`).
-  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum `.zip` wyświetla subtelny badge `ZIP`.
+  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum `.zip` / `.rar` wyświetla subtelny badge `ZIP` / `RAR`.
   3. **Lista plików (Tabela):**
      * 5 kolumn widocznych domyślnie w MVP:
        1. `Nazwa` (ikona systemowa + nazwa pliku/katalogu)
@@ -54,7 +54,7 @@ Dyskretny, natywnie ostylowany pasek skrótów (klikalny myszką i sterowany kla
 ### 3.1. Nawigacja i zaznaczanie
 * `Tab` — przełączenie fokusu między lewym a prawym panelem.
 * `↑` / `↓` — poruszanie kursorem po liście.
-* `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum `.zip` lub otwarcie pliku domyślną aplikacją macOS.
+* `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum `.zip` / `.rar` lub otwarcie pliku domyślną aplikacją macOS.
 * `Backspace` — przejście do katalogu nadrzędnego (`..`), o ile nie jest aktywny szybki filtr.
 * `Spacja` — zaznaczenie/odznaczenie bieżącego elementu (w stylu Total Commandera: wyróżnienie kolorem + automatyczne przesunięcie kursora o 1 wiersz w dół).
 * `⌘.` — globalne pokazywanie/ukrywanie plików ukrytych (`.dotfiles`).
@@ -98,10 +98,10 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
     * Operacje krótsze niż ~300 ms kończą się cicho (odświeżenie panelu bez migania okien postępu).
     * Operacje dłuższe automatycznie pokazują aktywną pigułkę postępu w górnym pasku (np. `Kopiowanie 42%`), a po kliknięciu — popover kolejki z paskami postępu, prędkością i przyciskiem **Anuluj**.
 
-### 3.4. Archiwa (`.zip`)
-* **Wchodzenie do środka `.zip`** jak do zwykłego katalogu (przeglądanie zawartości w trybie read-only w panelu z oznaczeniem `ZIP` w breadcrumbs).
-* **Rozpakowywanie** — np. kopiowanie (`F5`) plików z wnętrza `.zip` do przeciwnego panelu lub akcja rozpakowania całego archiwum.
-* **Pakowanie do `.zip`** — spakowanie zaznaczonych plików/folderów do archiwum `.zip` w przeciwnym lub bieżącym panelu.
+### 3.4. Archiwa (`.zip`, `.rar`)
+* **Wchodzenie do środka `.zip` i `.rar`** jak do zwykłego katalogu (przeglądanie zawartości w trybie read-only w panelu z oznaczeniem `ZIP` lub `RAR` w breadcrumbs). Obsługa `.rar` realizowana jest przez wbudowane (zbundlowane) narzędzia `unar` / `lsar` (LGPL-2.1) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`).
+* **`⌥F5` Pakowanie do `.zip`** — spakowanie zaznaczonych plików/folderów (lub elementu pod kursorem) do archiwum `.zip` w przeciwnym (domyślnie) lub bieżącym panelu z oknem/sheetem nazwy archiwum. (Tworzenie `.rar` wymaga własnościowego kompresora RARLAB, więc pakowanie pozostaje w formacie `.zip`.)
+* **`⌥F9` Rozpakowywanie `.zip` / `.rar`** — rozpakowanie zaznaczonego archiwum `.zip` lub `.rar` (lub całego archiwum pod kursorem) do katalogu docelowego w przeciwnym panelu (z opcją rozpakowania do podfolderu o nazwie archiwum), obok kopiowania (`F5`) wybranych plików z wnętrza otwartego archiwum.
 
 ### 3.5. Podgląd, wyszukiwanie i integracje
 * **`F3` Podgląd QuickLook:** natywny systemowy `QLPreviewPanel` (`Quartz.QuickLookUI`), obsługujący obrazy, PDF, kod, dokumenty, wideo bez zewnętrznych zależności.
@@ -120,5 +120,5 @@ Aby wersja 1 powstała szybko i była stabilna, poniższe elementy odkładamy ś
 * Konfigurowanie widoczności i kolejności kolumn (PPM na nagłówek tabeli).
 * Wyszukiwanie w treści plików oraz akcja *Feed to listbox* (wstawienie wyników `⌘F` jako wirtualnej listy w panelu).
 * Konfiguracja własnego terminala/edytora pod `F12` (np. Ghostty, iTerm2, VS Code) oraz własnych skrótów klawiszowych.
-* Obsługa innych formatów archiwów (`.tar.gz`, `.7z`, `.rar`).
+* Obsługa innych formatów archiwów (`.tar.gz`, `.7z`).
 * Połączenia zdalne (SFTP/SMB) i porównywanie katalogów.

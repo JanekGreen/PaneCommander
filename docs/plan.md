@@ -35,7 +35,7 @@ Sources/PaneCommander/
 ├── Services/
 │   ├── FileSystemService.swift   # Odczyt katalogów + resourceKeys + FSEvents watcher
 │   ├── FileOperationQueue.swift  # Actor: kopiowanie/przenoszenie z postępem, konflikty, Kosz
-│   ├── ArchiveService.swift      # Przeglądanie, rozpakowywanie i pakowanie .zip
+│   ├── ArchiveService.swift      # Przeglądanie, rozpakowywanie (.zip/.rar: unar/lsar + bsdtar) i pakowanie .zip
 │   ├── SpotlightSearchService.swift # NSMetadataQuery + fallback FileManager.enumerator
 │   ├── QuickLookController.swift # Integracja z QLPreviewPanel
 │   └── TerminalLauncher.swift    # Otwieranie bieżącego katalogu w Terminal.app (F12)
@@ -111,14 +111,19 @@ Sources/PaneCommander/
   * Wybór wyniku zamyka paletę, przechodzi do katalogu i ustawia kursor na znalezionym pliku.
 * **Kryterium ukończenia:** `F3`, `F12` i oba tryby `⌘F` działają płynnie i bez blokowania głównego wątku.
 
-### Faza 6: Obsługa archiwów `.zip`
-* `ArchiveService` (np. natywny `Foundation` / `Compression` / `ZIPFoundation` lub wywołanie systemowego `ditto`/`unzip` jako bezpieczny fallback dla pakowania i rozpakowywania).
-* Wirtualna nawigacja wewnątrz `.zip` (wejście `Enter` jak do folderu, badge `ZIP` w breadcrumbs, wyjście przez `..` / `Backspace`).
-* Rozpakowywanie wybranych plików (`F5` z wnętrza archiwum do przeciwnego panelu) oraz pakowanie zaznaczonych plików do `.zip`.
-* **Kryterium ukończenia:** Przeglądanie, rozpakowywanie i tworzenie archiwów `.zip` działa bez opuszczania eksploratora.
+### Faza 6: Obsługa archiwów `.zip` i `.rar`
+* `ArchiveService`:
+  * `.zip`: czysto-swiftowy parser Central Directory (ZIP/ZIP64 + UTF-8) oraz systemowe `zip` / `ditto` / `unzip`.
+  * `.rar`: zbundlowane narzędzia `unar` / `lsar` (LGPL-2.1, zasoby `Sources/PaneCommander/Resources/bin/`) z automatycznym fallbackiem do systemowego `/usr/bin/bsdtar` (`libarchive`).
+* Wirtualna nawigacja wewnątrz `.zip` i `.rar` (wejście `Enter` jak do folderu, badge `ZIP` / `RAR` w breadcrumbs, wyjście przez `..` / `Backspace`).
+* Skróty klawiszowe i operacje archiwów (realizowane asynchronicznie przez `FileOperationQueue` + pozycje w menu `Operacje`):
+  * **`⌥F5`** — pakowanie zaznaczonych plików/folderów (lub elementu pod kursorem) do nowego archiwum `.zip` (sheet nazwy archiwum, domyślnie do przeciwnego panelu).
+  * **`⌥F9`** — rozpakowywanie całego zaznaczonego archiwum `.zip` / `.rar` (lub archiwum pod kursorem) do przeciwnego panelu (z opcją rozpakowania do podfolderu o nazwie archiwum).
+  * **`F5`** — kopiowanie/rozpakowywanie wybranych plików z wnętrza otwartego archiwum `.zip` / `.rar` do przeciwnego panelu.
+* **Kryterium ukończenia:** Przeglądanie i rozpakowywanie (`.zip`, `.rar` przez `⌥F9` / `F5`) oraz tworzenie archiwów `.zip` (`⌥F5`) działa bez opuszczania eksploratora.
 
 ### Faza 7: Szlify, wydajność i pakowanie `.app`
 * Audyt wydajności na katalogu z >5 000 plików (płynne przewijanie, brak blokad UI).
 * Weryfikacja trybu jasnego i ciemnego macOS oraz skrótów klawiszowych (brak konfliktów z systemowymi skrótami).
-* Skrypt budujący gotowy bundle `PaneCommander.app` (Apple Silicon, z ikoną i `Info.plist`) do skopiowania do `/Applications`.
+* Skrypt budujący gotowy bundle `PaneCommander.app` (Apple Silicon, z ikoną i `Info.plist`, kopiujący `Sources/PaneCommander/Resources/bin/{unar,lsar}` do `PaneCommander.app/Contents/Resources/bin/`) do skopiowania do `/Applications`.
 * **Kryterium ukończenia:** Stabilna, codzienna aplikacja gotowa do uruchomienia z `/Applications`.

@@ -185,6 +185,11 @@ actor FileOperationQueue {
 
     private var jobs: [FileOperationJob] = []
     private var queuedResolutions: [UUID: NameConflictResolution] = [:]
+    private struct ArchiveTaskMetadata: Sendable {
+        let archiveURL: URL
+        let entryPaths: [String]?
+    }
+    private var archiveMetadata: [UUID: ArchiveTaskMetadata] = [:]
     private var isProcessing = false
     private var currentJobID: UUID?
     private var currentTask: Task<Void, Never>?
@@ -273,6 +278,142 @@ actor FileOperationQueue {
         return jobID
     }
 
+    @discardableResult
+    func enqueuePackZip(
+        sourceURLs: [URL],
+        destinationZipURL: URL,
+        conflictResolution: NameConflictResolution = .overwrite
+    ) -> UUID {
+        let sources = sourceURLs.map(\.standardizedFileURL)
+        let destZip = destinationZipURL.standardizedFileURL
+        let fromName = sources.first?.deletingLastPathComponent().lastPathComponent ?? ""
+        let title = sources.count == 1
+            ? "Pakowanie: \(sources[0].lastPathComponent) → \(destZip.lastPathComponent)"
+            : "Pakowanie: \(sources.count) elem. → \(destZip.lastPathComponent)"
+
+        let jobID = UUID()
+        let job = FileOperationJob(
+            id: jobID,
+            kind: .packZip,
+            sourceURLs: sources,
+            destinationDirectory: destZip.deletingLastPathComponent(),
+            title: title,
+            fromName: fromName,
+            toName: destZip.lastPathComponent,
+            status: .queued,
+            bytesCompleted: 0,
+            bytesTotal: 0,
+            itemsCompleted: 0,
+            itemsTotal: sources.count,
+            currentItemName: destZip.lastPathComponent,
+            bytesPerSecond: 0,
+            createdAt: Date(),
+            visibleInUI: false
+        )
+
+        jobs.insert(job, at: 0)
+        queuedResolutions[jobID] = conflictResolution
+        archiveMetadata[jobID] = ArchiveTaskMetadata(archiveURL: destZip, entryPaths: nil)
+        scheduleVisibilityTimer(for: jobID)
+        broadcast()
+
+        if !isProcessing {
+            isProcessing = true
+            Task {
+                await self.processNextJob()
+            }
+        }
+        return jobID
+    }
+
+    @discardableResult
+    func enqueueUnpackArchive(
+        archiveURL: URL,
+        destinationDirectory: URL
+    ) -> UUID {
+        let standardizedArchive = archiveURL.standardizedFileURL
+        let destDir = destinationDirectory.standardizedFileURL
+        let jobID = UUID()
+        let job = FileOperationJob(
+            id: jobID,
+            kind: .unpackArchive,
+            sourceURLs: [standardizedArchive],
+            destinationDirectory: destDir,
+            title: "Rozpakowywanie: \(standardizedArchive.lastPathComponent)",
+            fromName: standardizedArchive.lastPathComponent,
+            toName: destDir.lastPathComponent,
+            status: .queued,
+            bytesCompleted: 0,
+            bytesTotal: 0,
+            itemsCompleted: 0,
+            itemsTotal: 1,
+            currentItemName: standardizedArchive.lastPathComponent,
+            bytesPerSecond: 0,
+            createdAt: Date(),
+            visibleInUI: false
+        )
+
+        jobs.insert(job, at: 0)
+        archiveMetadata[jobID] = ArchiveTaskMetadata(archiveURL: standardizedArchive, entryPaths: nil)
+        scheduleVisibilityTimer(for: jobID)
+        broadcast()
+
+        if !isProcessing {
+            isProcessing = true
+            Task {
+                await self.processNextJob()
+            }
+        }
+        return jobID
+    }
+
+    @discardableResult
+    func enqueueExtractArchiveEntries(
+        archiveURL: URL,
+        entryPaths: [String],
+        destinationDirectory: URL,
+        conflictResolution: NameConflictResolution = .overwrite
+    ) -> UUID {
+        let standardizedArchive = archiveURL.standardizedFileURL
+        let destDir = destinationDirectory.standardizedFileURL
+        let title = entryPaths.count == 1
+            ? "Wypakowywanie: \((entryPaths[0] as NSString).lastPathComponent)"
+            : "Wypakowywanie: \(entryPaths.count) elem."
+        let jobID = UUID()
+        let job = FileOperationJob(
+            id: jobID,
+            kind: .extractArchiveEntries,
+            sourceURLs: [standardizedArchive],
+            destinationDirectory: destDir,
+            title: title,
+            fromName: standardizedArchive.lastPathComponent,
+            toName: destDir.lastPathComponent,
+            status: .queued,
+            bytesCompleted: 0,
+            bytesTotal: 0,
+            itemsCompleted: 0,
+            itemsTotal: entryPaths.count,
+            currentItemName: entryPaths.first.map { ($0 as NSString).lastPathComponent },
+            bytesPerSecond: 0,
+            createdAt: Date(),
+            visibleInUI: false
+        )
+
+        jobs.insert(job, at: 0)
+        queuedResolutions[jobID] = conflictResolution
+        archiveMetadata[jobID] = ArchiveTaskMetadata(archiveURL: standardizedArchive, entryPaths: entryPaths)
+        scheduleVisibilityTimer(for: jobID)
+        broadcast()
+
+        if !isProcessing {
+            isProcessing = true
+            Task {
+                await self.processNextJob()
+            }
+        }
+        return jobID
+    }
+
     func cancelJob(id: UUID) {
         if currentJobID == id {
             currentTask?.cancel()
@@ -283,6 +424,7 @@ actor FileOperationQueue {
             jobs[index].visibleInUI = true
             visibilityTasks.removeValue(forKey: id)?.cancel()
             queuedResolutions.removeValue(forKey: id)
+            archiveMetadata.removeValue(forKey: id)
             broadcast()
         }
     }
@@ -353,6 +495,7 @@ actor FileOperationQueue {
     private func finishJob(id: UUID, status: FileOperationStatus, forceVisible: Bool) {
         visibilityTasks.removeValue(forKey: id)?.cancel()
         queuedResolutions.removeValue(forKey: id)
+        archiveMetadata.removeValue(forKey: id)
         if let index = jobs.firstIndex(where: { $0.id == id }) {
             jobs[index].status = status
             jobs[index].bytesPerSecond = 0
@@ -384,6 +527,7 @@ actor FileOperationQueue {
         let sources = nextJob.sourceURLs
         let destination = nextJob.destinationDirectory
         let resolution = queuedResolutions[jobID] ?? .overwrite
+        let archiveMeta = archiveMetadata[jobID]
         let strategy = self.copyStrategy
         let chunk = self.chunkSize
         let chunkDelay = self.chunkDelayForTesting
@@ -400,6 +544,7 @@ actor FileOperationQueue {
                     sources: sources,
                     destinationDirectory: destination,
                     resolution: resolution,
+                    archiveMeta: archiveMeta,
                     copyStrategy: strategy,
                     chunkSize: chunk,
                     chunkDelay: chunkDelay
@@ -443,13 +588,15 @@ actor FileOperationQueue {
         sources: [URL],
         destinationDirectory: URL?,
         resolution: NameConflictResolution,
+        archiveMeta: ArchiveTaskMetadata?,
         copyStrategy: CopyStrategy,
         chunkSize: Int,
         chunkDelay: Duration?,
         report: ProgressReporter
     ) async throws {
         let fm = FileManager.default
-        let metrics = FileOperationHelpers.computeMetrics(for: sources)
+        let isArchiveKind = kind == .packZip || kind == .unpackArchive || kind == .extractArchiveEntries
+        let metrics = isArchiveKind ? (totalBytes: Int64(0), totalItems: sources.count) : FileOperationHelpers.computeMetrics(for: sources)
         let totalBytes = metrics.totalBytes
         let totalItems = metrics.totalItems
         let startTime = Date()
@@ -459,6 +606,46 @@ actor FileOperationQueue {
         await report(0, totalBytes, 0, totalItems, sources.first?.lastPathComponent, 0)
 
         switch kind {
+        case .packZip:
+            guard let archiveURL = archiveMeta?.archiveURL else {
+                throw ArchiveError.invalidArchiveFormat("Brak ścieżki docelowej archiwum.")
+            }
+            var targetURL = archiveURL
+            if fm.fileExists(atPath: targetURL.path) {
+                switch resolution {
+                case .skip:
+                    return
+                case .keepBoth:
+                    targetURL = FileOperationHelpers.uniqueDestinationURL(for: targetURL)
+                case .overwrite:
+                    break
+                }
+            }
+            try await ArchiveService.packToZip(sources: sources, destinationZipURL: targetURL)
+            await report(0, 0, sources.count, sources.count, targetURL.lastPathComponent, 0)
+
+        case .unpackArchive:
+            guard let archiveURL = archiveMeta?.archiveURL,
+                  let destDir = destinationDirectory?.standardizedFileURL else {
+                throw ArchiveError.invalidArchiveFormat("Brak ścieżki archiwum lub katalogu docelowego.")
+            }
+            try await ArchiveService.extractArchive(archiveURL, to: destDir)
+            await report(0, 0, 1, 1, archiveURL.lastPathComponent, 0)
+
+        case .extractArchiveEntries:
+            guard let archiveURL = archiveMeta?.archiveURL,
+                  let entryPaths = archiveMeta?.entryPaths,
+                  let destDir = destinationDirectory?.standardizedFileURL else {
+                throw ArchiveError.invalidArchiveFormat("Brak danych wpisów do wypakowania.")
+            }
+            try await ArchiveService.extractEntries(
+                entryPaths,
+                from: archiveURL,
+                to: destDir,
+                conflictResolution: resolution
+            )
+            await report(0, 0, entryPaths.count, entryPaths.count, entryPaths.last.map { ($0 as NSString).lastPathComponent }, 0)
+
         case .trash:
             for src in sources {
                 try Task.checkCancellation()

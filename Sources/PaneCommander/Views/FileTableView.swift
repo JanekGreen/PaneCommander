@@ -42,6 +42,8 @@ struct FileTableView: NSViewRepresentable {
     let onQuickLook: () -> Void
     let onOpenTerminal: () -> Void
     let onOpenSearch: () -> Void
+    let onPackZip: () -> Void
+    let onUnpackArchive: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -106,6 +108,8 @@ struct FileTableView: NSViewRepresentable {
         tableView.onQuickLook = { [weak coordinator] in coordinator?.parent.onQuickLook() }
         tableView.onOpenTerminal = { [weak coordinator] in coordinator?.parent.onOpenTerminal() }
         tableView.onOpenSearch = { [weak coordinator] in coordinator?.parent.onOpenSearch() }
+        tableView.onPackZip = { [weak coordinator] in coordinator?.parent.onPackZip() }
+        tableView.onUnpackArchive = { [weak coordinator] in coordinator?.parent.onUnpackArchive() }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -553,6 +557,8 @@ final class CommanderTableView: NSTableView {
     var onQuickLook: (() -> Void)?
     var onOpenTerminal: (() -> Void)?
     var onOpenSearch: (() -> Void)?
+    var onPackZip: (() -> Void)?
+    var onUnpackArchive: (() -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -678,6 +684,15 @@ final class CommanderTableView: NSTableView {
         case 96: // F5
             if mods.isEmpty {
                 onCopy?()
+                return
+            }
+            if mods == .option {
+                onPackZip?()
+                return
+            }
+        case 101: // F9
+            if mods == .option {
+                onUnpackArchive?()
                 return
             }
         case 99: // F3
