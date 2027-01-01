@@ -95,7 +95,7 @@ struct FileSortDescriptor: Sendable, Codable, Equatable, Hashable {
             }
 
             if comparison == .orderedSame {
-                return a.url.standardizedFileURL.path < b.url.standardizedFileURL.path
+                return a.url.path < b.url.path
             }
 
             switch descriptor.direction {

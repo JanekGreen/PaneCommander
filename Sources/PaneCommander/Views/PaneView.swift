@@ -58,6 +58,7 @@ struct PaneView: View {
                 side: side,
                 tabID: tab.id,
                 entries: tab.visibleEntries,
+                entriesVersion: tab.visibleEntriesVersion,
                 markedURLs: tab.markedURLs,
                 cursorIndex: tab.cursorIndex,
                 sortDescriptor: tab.sortDescriptor,

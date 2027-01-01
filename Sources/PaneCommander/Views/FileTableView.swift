@@ -6,6 +6,7 @@ struct FileTableView: NSViewRepresentable {
     let side: PaneSide
     let tabID: UUID
     let entries: [FileEntry]
+    let entriesVersion: UInt64
     let markedURLs: Set<URL>
     let cursorIndex: Int
     let sortDescriptor: FileSortDescriptor
@@ -152,6 +153,7 @@ struct FileTableView: NSViewRepresentable {
 
         private var lastTabID: UUID?
         private var lastEntries: [FileEntry] = []
+        private var lastEntriesVersion: UInt64 = 0
         private var lastMarkedURLs: Set<URL> = []
         private var lastSortDescriptor: FileSortDescriptor?
         private var lastIsActive: Bool?
@@ -234,7 +236,7 @@ struct FileTableView: NSViewRepresentable {
                 lastSortDescriptor = state.sortDescriptor
             }
 
-            let entriesChanged = effectiveForceReload || lastEntries != state.entries
+            let entriesChanged = effectiveForceReload || lastEntriesVersion != state.entriesVersion
             let marksChanged = lastMarkedURLs != state.markedURLs
             let activeChanged = lastIsActive != state.isActive
             let wasEditingPath = lastIsEditingPath && !state.isEditingPath
@@ -248,6 +250,7 @@ struct FileTableView: NSViewRepresentable {
             lastFocusRequestID = state.focusRequestID
 
             if entriesChanged {
+                lastEntriesVersion = state.entriesVersion
                 lastEntries = state.entries
                 lastMarkedURLs = state.markedURLs
                 tableView.reloadData()
@@ -255,18 +258,17 @@ struct FileTableView: NSViewRepresentable {
                 let oldMarks = lastMarkedURLs
                 let newMarks = state.markedURLs
                 lastMarkedURLs = newMarks
-                var changedRows = IndexSet()
-                for (index, entry) in lastEntries.enumerated() where !entry.isParentLink {
-                    let url = entry.url.standardizedFileURL
-                    if oldMarks.contains(url) != newMarks.contains(url) {
-                        changedRows.insert(index)
-                    }
-                }
-                if !changedRows.isEmpty {
-                    for row in changedRows {
-                        if let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? CommanderRowView {
-                            let entry = lastEntries[row]
-                            rowView.isMarked = !entry.isParentLink && newMarks.contains(entry.url.standardizedFileURL)
+                let visibleRange = tableView.rows(in: tableView.visibleRect)
+                if visibleRange.length > 0 {
+                    let endRow = min(lastEntries.count, visibleRange.location + visibleRange.length)
+                    for row in visibleRange.location..<endRow {
+                        let entry = lastEntries[row]
+                        guard !entry.isParentLink else { continue }
+                        let wasMarked = oldMarks.contains(entry.url)
+                        let nowMarked = newMarks.contains(entry.url)
+                        if wasMarked != nowMarked,
+                           let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? CommanderRowView {
+                            rowView.isMarked = nowMarked
                             rowView.refreshStyles()
                         }
                     }
@@ -395,7 +397,7 @@ struct FileTableView: NSViewRepresentable {
 
         func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
             let entry = lastEntries[row]
-            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url.standardizedFileURL)
+            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url)
             let rowView: CommanderRowView
             if let existing = tableView.makeView(withIdentifier: CommanderRowView.identifier, owner: self) as? CommanderRowView {
                 rowView = existing
@@ -418,7 +420,7 @@ struct FileTableView: NSViewRepresentable {
             }
 
             let entry = lastEntries[row]
-            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url.standardizedFileURL)
+            let isMarked = !entry.isParentLink && lastMarkedURLs.contains(entry.url)
             let isSelected = tableView.isRowSelected(row)
             let isEmphasized = parent.isActive && (tableView.window?.isKeyWindow ?? true)
             let isSelectedAndEmphasized = isSelected && isEmphasized
@@ -839,6 +841,11 @@ final class CommanderRowView: NSTableRowView {
     override var isEmphasized: Bool {
         get { isPaneActive && (window?.isKeyWindow ?? true) }
         set { needsDisplay = true }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshStyles()
     }
 
     override func drawBackground(in dirtyRect: NSRect) {

@@ -21,6 +21,11 @@ final class TabState: Identifiable {
     var currentURL: URL
     var rawEntries: [FileEntry] = []
     var visibleEntries: [FileEntry] = []
+    var visibleEntriesVersion: UInt64 = 0
+    private(set) var unfilteredItemCount: Int = 0
+    private(set) var totalItemCount: Int = 0
+    private(set) var markedCount: Int = 0
+    private(set) var markedTotalBytes: Int64 = 0
     var volumeAvailableBytes: Int64?
     var errorMessage: String?
     var isLoading: Bool = false
@@ -85,43 +90,29 @@ final class TabState: Identifiable {
         return currentURL.lastPathComponent
     }
 
-    var unfilteredItemCount: Int {
-        let showHidden = showHiddenProvider()
-        return rawEntries.reduce(into: 0) { count, entry in
-            if showHidden || !entry.isHidden {
-                count += 1
-            }
-        }
+    func clearMarks() {
+        markedURLs.removeAll()
+        markedCount = 0
+        markedTotalBytes = 0
     }
 
-    var markedCount: Int {
+    func recomputeMarkMetrics() {
+        guard !markedURLs.isEmpty else {
+            markedCount = 0
+            markedTotalBytes = 0
+            return
+        }
         let showHidden = showHiddenProvider()
         var count = 0
-        for entry in rawEntries where showHidden || !entry.isHidden {
-            if markedURLs.contains(entry.url.standardizedFileURL) {
-                count += 1
-            }
-        }
-        return count
-    }
-
-    var markedTotalBytes: Int64 {
-        let showHidden = showHiddenProvider()
         var total: Int64 = 0
         for entry in rawEntries where showHidden || !entry.isHidden {
-            if markedURLs.contains(entry.url.standardizedFileURL) {
+            if markedURLs.contains(entry.url) {
+                count += 1
                 total += entry.size ?? 0
             }
         }
-        return total
-    }
-
-    var totalItemCount: Int {
-        visibleEntries.reduce(into: 0) { count, entry in
-            if !entry.isParentLink {
-                count += 1
-            }
-        }
+        markedCount = count
+        markedTotalBytes = total
     }
 
     var currentEntry: FileEntry? {
@@ -151,7 +142,7 @@ final class TabState: Identifiable {
         archiveLocation = nil
         let changedDirectory = targetURL != currentURL || wasInsideArchive
         if changedDirectory {
-            markedURLs.removeAll()
+            clearMarks()
             quickFilter = ""
         }
         currentURL = targetURL
@@ -179,7 +170,7 @@ final class TabState: Identifiable {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
         archiveLocation = targetLocation
         currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
-        markedURLs.removeAll()
+        clearMarks()
         quickFilter = ""
         errorMessage = nil
 
@@ -203,7 +194,7 @@ final class TabState: Identifiable {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
         archiveLocation = targetLocation
         currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
-        markedURLs.removeAll()
+        clearMarks()
         quickFilter = ""
         errorMessage = nil
 
@@ -333,7 +324,7 @@ final class TabState: Identifiable {
                 }
                 self.rawEntries = []
                 self.errorMessage = error.localizedDescription
-                self.markedURLs.removeAll()
+                self.clearMarks()
                 self.recomputeVisibleEntries(preservingCurrentFocus: false)
             }
         }
@@ -363,7 +354,7 @@ final class TabState: Identifiable {
             guard !Task.isCancelled, generation == loadGeneration else { return }
             rawEntries = []
             errorMessage = error.localizedDescription
-            markedURLs.removeAll()
+            clearMarks()
             isLoading = false
             recomputeVisibleEntries(preferredFocusURL: nil, preservingCurrentFocus: false)
         }
@@ -383,12 +374,14 @@ final class TabState: Identifiable {
         let showHidden = showHiddenProvider()
         let trimmedFilter = quickFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
-        var filtered = rawEntries.filter { entry in
-            showHidden || !entry.isHidden
-        }
-        if !trimmedFilter.isEmpty {
-            filtered = filtered.filter { entry in
-                entry.name.lowercased().contains(trimmedFilter)
+        var unfilteredCount = 0
+        var filtered: [FileEntry] = []
+        filtered.reserveCapacity(rawEntries.count)
+        for entry in rawEntries {
+            guard showHidden || !entry.isHidden else { continue }
+            unfilteredCount += 1
+            if trimmedFilter.isEmpty || entry.name.lowercased().contains(trimmedFilter) {
+                filtered.append(entry)
             }
         }
 
@@ -407,6 +400,10 @@ final class TabState: Identifiable {
         }
         result.append(contentsOf: sorted)
         visibleEntries = result
+        visibleEntriesVersion &+= 1
+        unfilteredItemCount = unfilteredCount
+        totalItemCount = sorted.count
+        recomputeMarkMetrics()
 
         if result.isEmpty {
             cursorIndex = 0
@@ -480,10 +477,15 @@ final class TabState: Identifiable {
         let entry = visibleEntries[cursorIndex]
         if !entry.isParentLink {
             let standardized = entry.url.standardizedFileURL
+            let deltaBytes = entry.size ?? 0
             if markedURLs.contains(standardized) {
                 markedURLs.remove(standardized)
+                markedCount = max(0, markedCount - 1)
+                markedTotalBytes = max(0, markedTotalBytes - deltaBytes)
             } else {
                 markedURLs.insert(standardized)
+                markedCount += 1
+                markedTotalBytes += deltaBytes
             }
         }
         if cursorIndex + 1 < visibleEntries.count {
@@ -528,7 +530,7 @@ final class TabState: Identifiable {
                 let archiveURL = archiveLocation.archiveURL
                 let parentDir = archiveURL.deletingLastPathComponent().standardizedFileURL
                 self.archiveLocation = nil
-                markedURLs.removeAll()
+                clearMarks()
                 quickFilter = ""
                 currentURL = parentDir
                 onNavigate?(parentDir)
@@ -540,7 +542,7 @@ final class TabState: Identifiable {
             return false
         }
         let previousChildURL = currentURL
-        markedURLs.removeAll()
+        clearMarks()
         quickFilter = ""
         currentURL = parentURL
         onNavigate?(parentURL)
@@ -801,13 +803,8 @@ final class AppState {
         }
 
         let homeURL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
-        let currentDirURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).standardizedFileURL
-        let defaultLeft = leftInitialURL?.standardizedFileURL
-            ?? (FileSystemService.isExistingDirectory(at: currentDirURL) ? currentDirURL : homeURL)
-
-        let downloadsURL = homeURL.appendingPathComponent("Downloads").standardizedFileURL
-        let defaultRight = rightInitialURL?.standardizedFileURL
-            ?? (FileSystemService.isExistingDirectory(at: downloadsURL) ? downloadsURL : homeURL)
+        let defaultLeft = leftInitialURL?.standardizedFileURL ?? homeURL
+        let defaultRight = rightInitialURL?.standardizedFileURL ?? homeURL
 
         let leftTab = TabState(
             initialURL: defaultLeft,
@@ -1206,7 +1203,7 @@ final class AppState {
                 )
                 return
             }
-            srcTab.markedURLs.removeAll()
+            srcTab.clearMarks()
             let queue = operationQueue
             Task {
                 await queue.enqueueExtractArchiveEntries(
@@ -1252,7 +1249,7 @@ final class AppState {
         if prompt.isArchiveExtraction,
            let archiveURL = prompt.archiveURL,
            let entryPaths = prompt.archiveExtractionEntries {
-            pane(prompt.sourceSide).activeTab.markedURLs.removeAll()
+            pane(prompt.sourceSide).activeTab.clearMarks()
             let queue = operationQueue
             Task {
                 await queue.enqueueExtractArchiveEntries(
@@ -1286,7 +1283,7 @@ final class AppState {
         resolution: NameConflictResolution,
         sourceSide: PaneSide
     ) {
-        pane(sourceSide).activeTab.markedURLs.removeAll()
+        pane(sourceSide).activeTab.clearMarks()
         let queue = operationQueue
         Task {
             await queue.enqueue(
@@ -1358,6 +1355,7 @@ final class AppState {
             let stdOld = originalURL.standardizedFileURL
             if tab.markedURLs.remove(stdOld) != nil {
                 tab.markedURLs.insert(renamedURL.standardizedFileURL)
+                tab.recomputeMarkMetrics()
             }
             tab.navigate(to: tab.currentURL, selectingChildURL: renamedURL)
             showToast("Zmieniono nazwę: \(renamedURL.lastPathComponent)")
@@ -1432,7 +1430,7 @@ final class AppState {
         let targetDir = useOppositePane ? prompt.oppositeDirectory : prompt.sourceDirectory
         let destZipURL = targetDir.appendingPathComponent(trimmed).standardizedFileURL
         packArchivePrompt = nil
-        pane(prompt.sourceSide).activeTab.markedURLs.removeAll()
+        pane(prompt.sourceSide).activeTab.clearMarks()
 
         let queue = operationQueue
         Task {
@@ -1500,7 +1498,7 @@ final class AppState {
         guard let prompt = deletePrompt else { return }
         deletePrompt = nil
         let urls = prompt.targets.map(\.url)
-        pane(prompt.paneSide).activeTab.markedURLs.removeAll()
+        pane(prompt.paneSide).activeTab.clearMarks()
         let kind: FileOperationKind = permanent ? .deletePermanently : .trash
         let queue = operationQueue
         Task {

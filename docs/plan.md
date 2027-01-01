@@ -123,7 +123,8 @@ Sources/PaneCommander/
 * **Kryterium ukończenia:** Przeglądanie i rozpakowywanie (`.zip`, `.rar` przez `⌥F9` / `F5`) oraz tworzenie archiwów `.zip` (`⌥F5`) działa bez opuszczania eksploratora.
 
 ### Faza 7: Szlify, wydajność i pakowanie `.app`
-* Audyt wydajności na katalogu z >5 000 plików (płynne przewijanie, brak blokad UI).
-* Weryfikacja trybu jasnego i ciemnego macOS oraz skrótów klawiszowych (brak konfliktów z systemowymi skrótami).
-* Skrypt budujący gotowy bundle `PaneCommander.app` (Apple Silicon, z ikoną i `Info.plist`, kopiujący `Sources/PaneCommander/Resources/bin/{unar,lsar}` do `PaneCommander.app/Contents/Resources/bin/`) do skopiowania do `/Applications`.
+* Audyt wydajności na katalogu z >5 000 plików (płynne przewijanie, O(1) wersjonowanie `visibleEntriesVersion` i cache liczników paska statusu, brak blokad UI).
+* Weryfikacja trybu jasnego i ciemnego macOS (`viewDidChangeEffectiveAppearance` w `CommanderRowView`) oraz skrótów klawiszowych (brak kradzieży `Tab` przez menu w modalach/formularzach).
+* Generator ciemnozielonej ikony z białymi literami `PC` (`Scripts/generate_icon.swift` → `Sources/PaneCommander/Resources/AppIcon.icns`).
+* Skrypt budujący gotowy bundle `dist/PaneCommander.app` (`Scripts/build_app.sh` — Apple Silicon `arm64`, z `AppIcon.icns`, `Info.plist`, podpisem ad-hoc oraz kopiowaniem `Sources/PaneCommander/Resources/bin/{unar,lsar,UNAR-LICENSE.txt}` do `Contents/Resources/bin/`) gotowy do skopiowania do `/Applications`.
 * **Kryterium ukończenia:** Stabilna, codzienna aplikacja gotowa do uruchomienia z `/Applications`.

@@ -5,6 +5,11 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
+        if Bundle.main.bundleURL.pathExtension != "app",
+           let iconURL = Bundle.module.url(forResource: "AppIcon", withExtension: "icns"),
+           let iconImage = NSImage(contentsOf: iconURL) {
+            NSApplication.shared.applicationIconImage = iconImage
+        }
         NSApplication.shared.activate()
 
         DispatchQueue.main.async {
@@ -45,10 +50,9 @@ struct PaneCommanderApp: App {
         .windowToolbarStyle(.unifiedCompact(showsTitle: true))
         .commands {
             CommandMenu("Nawigacja") {
-                Button("Przełącz panel") {
+                Button("Przełącz panel (Tab)") {
                     appState.switchActivePane()
                 }
-                .keyboardShortcut(.tab, modifiers: [])
 
                 Button("Edytuj ścieżkę") {
                     appState.beginEditingPathInActivePane()

@@ -15,7 +15,8 @@ let package = Package(
             name: "PaneCommander",
             path: "Sources/PaneCommander",
             resources: [
-                .copy("Resources/bin")
+                .copy("Resources/bin"),
+                .copy("Resources/AppIcon.icns")
             ]
         ),
         .testTarget(
