@@ -78,15 +78,17 @@ struct Phase4FileOperationsTests {
         await queue.waitUntilIdle()
         #expect(try Data(contentsOf: dstFile) == Data("OLD".utf8))
 
-        // KeepBoth creates "report (kopia).txt" and "report (kopia 2).txt"
+        // KeepBoth creates localized copy suffixes (e.g. "report (copy).txt" / "report (kopia).txt")
+        let suffix1 = FileOperationHelpers.copySuffix(attempt: 1)
+        let suffix2 = FileOperationHelpers.copySuffix(attempt: 2)
         await queue.enqueue(kind: .copy, sourceURLs: [srcFile], destinationDirectory: dst, conflictResolution: .keepBoth)
         await queue.waitUntilIdle()
-        #expect(try Data(contentsOf: dst.appendingPathComponent("report (kopia).txt")) == Data("NEW".utf8))
+        #expect(try Data(contentsOf: dst.appendingPathComponent("report\(suffix1).txt")) == Data("NEW".utf8))
         #expect(try Data(contentsOf: dstFile) == Data("OLD".utf8))
 
         await queue.enqueue(kind: .copy, sourceURLs: [srcFile], destinationDirectory: dst, conflictResolution: .keepBoth)
         await queue.waitUntilIdle()
-        #expect(try Data(contentsOf: dst.appendingPathComponent("report (kopia 2).txt")) == Data("NEW".utf8))
+        #expect(try Data(contentsOf: dst.appendingPathComponent("report\(suffix2).txt")) == Data("NEW".utf8))
 
         // Overwrite replaces OLD with NEW
         await queue.enqueue(kind: .copy, sourceURLs: [srcFile], destinationDirectory: dst, conflictResolution: .overwrite)

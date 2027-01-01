@@ -14,7 +14,7 @@ final class IconProvider {
     private lazy var parentIcon: NSImage = {
         let image = NSImage(
             systemSymbolName: "arrow.turn.left.up",
-            accessibilityDescription: "Katalog nadrzędny"
+            accessibilityDescription: L10n.text("nav.parent_folder")
         ) ?? NSImage()
         image.size = Self.iconSize
         image.isTemplate = true

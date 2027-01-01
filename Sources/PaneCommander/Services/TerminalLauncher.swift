@@ -12,9 +12,9 @@ enum TerminalLauncherError: LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .directoryNotFound(let path):
-            return "Katalog nie istnieje: \(path)"
+            return L10n.format("error.terminal.dir_not_found", path)
         case .terminalAppNotFound:
-            return "Nie znaleziono aplikacji Terminal.app."
+            return L10n.text("error.terminal.not_found")
         }
     }
 }

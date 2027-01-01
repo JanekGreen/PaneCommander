@@ -50,7 +50,7 @@ struct MainWindowView: View {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11))
                             .foregroundStyle(.orange)
-                        Text("Ulubione")
+                        Text(L10n.text("toolbar.bookmarks"))
                             .font(.system(size: 11.5, weight: .medium))
                         Text("⌘D")
                             .font(.system(size: 10.5, design: .monospaced))
@@ -65,7 +65,7 @@ struct MainWindowView: View {
                     .foregroundStyle(Color.primary)
                 }
                 .buttonStyle(.plain)
-                .help("Ulubione katalogi (⌘D)")
+                .help(L10n.text("toolbar.bookmarks.help"))
                 .popover(
                     isPresented: $appState.isBookmarksPopoverPresented,
                     arrowEdge: .bottom
@@ -80,7 +80,7 @@ struct MainWindowView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                        Text("Szukaj")
+                        Text(L10n.text("toolbar.search"))
                             .font(.system(size: 11.5, weight: .medium))
                         Text("⌘F")
                             .font(.system(size: 10.5, design: .monospaced))
@@ -95,7 +95,7 @@ struct MainWindowView: View {
                     .foregroundStyle(Color.primary)
                 }
                 .buttonStyle(.plain)
-                .help("Szukaj przez Spotlight lub skanowanie dysku (⌘F)")
+                .help(L10n.text("toolbar.search.help"))
 
                 Button {
                     appState.toggleShowHidden()
@@ -116,7 +116,7 @@ struct MainWindowView: View {
                     .foregroundStyle(appState.showHidden ? Color.white : Color.primary)
                 }
                 .buttonStyle(.plain)
-                .help("Pokaż lub ukryj pliki ukryte (⌘.)")
+                .help(L10n.text("toolbar.dotfiles.help"))
             }
         }
         .onChange(of: appState.isBookmarksPopoverPresented) { _, isPresented in
@@ -209,9 +209,9 @@ struct MainWindowView: View {
         if let first = active.first {
             label = "\(first.kind.shortPillTitle) \(first.percentInt)%"
         } else if failedCount > 0 {
-            label = "\(failedCount) błąd"
+            label = L10n.format("toolbar.queue.errors", failedCount)
         } else {
-            label = "\(appState.visibleOperationJobs.count) ukończ."
+            label = L10n.format("toolbar.queue.done", appState.visibleOperationJobs.count)
         }
 
         return Button {
@@ -234,7 +234,7 @@ struct MainWindowView: View {
             .foregroundStyle(Color.primary)
         }
         .buttonStyle(.plain)
-        .help("Kolejka operacji w tle")
+        .help(L10n.text("toolbar.queue.help"))
         .popover(
             isPresented: $appState.isQueuePopoverPresented,
             arrowEdge: .bottom

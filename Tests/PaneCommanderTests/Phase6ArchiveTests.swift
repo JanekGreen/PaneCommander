@@ -266,7 +266,8 @@ struct Phase6ArchiveTests {
         await queue.waitUntilIdle()
         #expect(try Data(contentsOf: extractedFile) == Data("LOCAL".utf8))
 
-        // keepBoth preserves LOCAL and creates "data (kopia).txt"
+        // keepBoth preserves LOCAL and creates localized copy filename
+        let copySuffix = FileOperationHelpers.copySuffix(attempt: 1)
         await queue.enqueueExtractArchiveEntries(
             archiveURL: zipURL,
             entryPaths: ["Sub/data.txt"],
@@ -275,7 +276,7 @@ struct Phase6ArchiveTests {
         )
         await queue.waitUntilIdle()
         #expect(try Data(contentsOf: extractedFile) == Data("LOCAL".utf8))
-        #expect(try Data(contentsOf: destDir.appendingPathComponent("data (kopia).txt")) == Data("FROM_ZIP".utf8))
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("data\(copySuffix).txt")) == Data("FROM_ZIP".utf8))
 
         // overwrite replaces LOCAL with FROM_ZIP
         await queue.enqueueExtractArchiveEntries(
@@ -501,7 +502,8 @@ struct Phase6ArchiveTests {
         )
         await queue.waitUntilIdle()
         #expect(try Data(contentsOf: extractedFile) == Data("LOCAL".utf8))
-        #expect(try Data(contentsOf: destDir.appendingPathComponent("data (kopia).txt")) == Data("FROM_RAR".utf8))
+        let copySuffix = FileOperationHelpers.copySuffix(attempt: 1)
+        #expect(try Data(contentsOf: destDir.appendingPathComponent("data\(copySuffix).txt")) == Data("FROM_RAR".utf8))
 
         // overwrite
         await queue.enqueueExtractArchiveEntries(

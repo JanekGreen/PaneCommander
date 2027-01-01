@@ -18,17 +18,17 @@ struct PackArchiveSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Spakuj do archiwum ZIP (⌥F5)")
+                Text(L10n.text("sheet.pack.title"))
                     .font(.headline)
                 Text(prompt.sourceURLs.count == 1
-                     ? "Element: „\(prompt.sourceURLs[0].lastPathComponent)”"
-                     : "Liczba elementów: \(prompt.sourceURLs.count)")
+                     ? L10n.format("sheet.pack.single", prompt.sourceURLs[0].lastPathComponent)
+                     : L10n.format("sheet.pack.multi", prompt.sourceURLs.count))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                TextField("np. archiwum.zip", text: $archiveName)
+                TextField(L10n.text("sheet.pack.placeholder"), text: $archiveName)
                     .textFieldStyle(.roundedBorder)
                     .focused($isNameFocused)
                     .onSubmit {
@@ -43,9 +43,9 @@ struct PackArchiveSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Picker("Katalog docelowy:", selection: $useOppositePane) {
-                    Text("Przeciwny panel").tag(true)
-                    Text("Bieżący panel").tag(false)
+                Picker(L10n.text("sheet.pack.destination"), selection: $useOppositePane) {
+                    Text(L10n.text("sheet.pack.opposite_pane")).tag(true)
+                    Text(L10n.text("sheet.pack.current_pane")).tag(false)
                 }
                 .pickerStyle(.segmented)
 
@@ -58,12 +58,12 @@ struct PackArchiveSheet: View {
 
             HStack {
                 Spacer()
-                Button("Anuluj", role: .cancel) {
+                Button(L10n.text("common.cancel"), role: .cancel) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Spakuj") {
+                Button(L10n.text("sheet.pack.button")) {
                     submit()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -105,18 +105,18 @@ struct UnpackArchiveSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Rozpakuj archiwum \(prompt.format.badgeLabel) (⌥F9)")
+                Text(L10n.format("sheet.unpack.title", prompt.format.badgeLabel))
                     .font(.headline)
-                Text("Archiwum: „\(prompt.archiveURL.lastPathComponent)”")
+                Text(L10n.format("sheet.unpack.archive", prompt.archiveURL.lastPathComponent))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             }
 
-            Toggle("Rozpakuj do podfolderu „\(prompt.defaultSubfolderName)/”", isOn: $intoSubfolder)
+            Toggle(L10n.format("sheet.unpack.subfolder", prompt.defaultSubfolderName), isOn: $intoSubfolder)
                 .font(.system(size: 12))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Katalog docelowy:")
+                Text(L10n.text("sheet.unpack.destination"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Text(destinationPreview)
@@ -128,12 +128,12 @@ struct UnpackArchiveSheet: View {
 
             HStack {
                 Spacer()
-                Button("Anuluj", role: .cancel) {
+                Button(L10n.text("common.cancel"), role: .cancel) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Rozpakuj") {
+                Button(L10n.text("sheet.unpack.button")) {
                     onConfirm(intoSubfolder)
                 }
                 .keyboardShortcut(.defaultAction)

@@ -30,7 +30,7 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
   * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
   * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
   * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support.
-* **Performance & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
+* **Performance, Localization & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, automatic **English / Polish** localization following macOS system & per-app language settings, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
 
 ### Requirements
 
@@ -222,7 +222,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * Natywny **QuickLook (`F3`)** z aktualizacją podglądu na żywo przy ruchu strzałkami `↑` / `↓`.
   * **Terminal (`F12`)** — otwiera bieżący katalog aktywnego panelu w `Terminal.app`.
   * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`.
-* **Wydajność i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
+* **Wydajność, lokalizacja i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, automatyczna lokalizacja **Polski / Angielski** zgodna z językiem systemu macOS (również per aplikacja), dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
 
 ### Wymagania
 

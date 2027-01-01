@@ -15,16 +15,16 @@ struct FunctionKeyBar: View {
             HStack(spacing: 4) {
                 fnButton(
                     key: "F3",
-                    label: "Podgląd",
+                    label: L10n.text("fn.view"),
                     isEnabled: true,
                     isDestructive: false,
                     action: { appState.toggleQuickLook() }
                 )
-                .help("Podgląd QuickLook (F3)")
+                .help(L10n.text("fn.view.help"))
 
                 fnButton(
                     key: option ? "⌥F5" : "F5",
-                    label: option ? "Spakuj ZIP" : "Kopiuj",
+                    label: option ? L10n.text("fn.pack_zip") : L10n.text("fn.copy"),
                     isEnabled: true,
                     isDestructive: false,
                     action: {
@@ -38,7 +38,7 @@ struct FunctionKeyBar: View {
 
                 fnButton(
                     key: shift ? "⇧F6" : "F6",
-                    label: shift ? "Zmień nazwę" : "Przenieś",
+                    label: shift ? L10n.text("fn.rename") : L10n.text("fn.move"),
                     isEnabled: true,
                     isDestructive: false,
                     action: {
@@ -52,7 +52,7 @@ struct FunctionKeyBar: View {
 
                 fnButton(
                     key: shift ? "⇧F7" : "F7",
-                    label: shift ? "Nowy plik" : "Nowy folder",
+                    label: shift ? L10n.text("fn.new_file") : L10n.text("fn.new_folder"),
                     isEnabled: true,
                     isDestructive: false,
                     action: { appState.requestNewItem(isFile: shift) }
@@ -60,7 +60,7 @@ struct FunctionKeyBar: View {
 
                 fnButton(
                     key: shift ? "⇧F8" : "F8",
-                    label: shift ? "Usuń trwale" : "Usuń",
+                    label: shift ? L10n.text("fn.delete_permanently") : L10n.text("fn.delete"),
                     isEnabled: true,
                     isDestructive: shift,
                     action: { appState.requestDelete(permanentOnly: shift) }
@@ -68,7 +68,7 @@ struct FunctionKeyBar: View {
 
                 fnButton(
                     key: option ? "⌥F9" : "F12",
-                    label: option ? "Rozpakuj" : "Terminal",
+                    label: option ? L10n.text("fn.unpack") : L10n.text("fn.terminal"),
                     isEnabled: true,
                     isDestructive: false,
                     action: {
@@ -79,7 +79,7 @@ struct FunctionKeyBar: View {
                         }
                     }
                 )
-                .help(option ? "Rozpakuj archiwum ZIP/RAR (⌥F9)" : "Otwórz w Terminalu (F12)")
+                .help(option ? L10n.text("fn.unpack.help") : L10n.text("fn.terminal.help"))
             }
             .padding(.horizontal, 8)
             .frame(height: 32)

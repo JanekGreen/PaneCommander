@@ -853,7 +853,7 @@ final class AppState {
         for job in finishedNow {
             lastFinishedJobIDs.insert(job.id)
             if case .failed(let message) = job.status {
-                showToast("Błąd: \(message)")
+                showToast(L10n.format("toast.error", message))
             }
         }
         leftPane.activeTab.reload(preservingFocus: true)
@@ -1070,7 +1070,7 @@ final class AppState {
     func openBookmarkPath(_ rawPath: String, forceNewTab: Bool = false) -> BookmarkOpenOutcome {
         let url = URL(fileURLWithPath: rawPath, isDirectory: true).standardizedFileURL
         guard FileSystemService.isExistingDirectory(at: url) else {
-            bookmarksFeedbackMessage = "Katalog nie istnieje: \(BookmarkFormatting.shortPath(url.path))"
+            bookmarksFeedbackMessage = L10n.format("bookmarks.feedback.missing", BookmarkFormatting.shortPath(url.path))
             return .pathUnavailable(url.path)
         }
 
@@ -1107,7 +1107,7 @@ final class AppState {
         let currentURL = pane(activePane).activeTab.currentURL.standardizedFileURL
         let path = currentURL.path
         if bookmarks.contains(where: { $0.path == path }) {
-            bookmarksFeedbackMessage = "Katalog jest już na liście ulubionych."
+            bookmarksFeedbackMessage = L10n.text("bookmarks.feedback.duplicate")
             return false
         }
         let bookmark = Bookmark(
@@ -1169,24 +1169,24 @@ final class AppState {
         let targets = actionTargets(in: srcSide)
 
         guard !targets.isEmpty else {
-            showToast("Wybierz plik lub folder do operacji.")
+            showToast(L10n.text("toast.select_for_operation"))
             return
         }
 
         if dstTab.isInsideArchive {
-            showToast("Panel docelowy jest wewnątrz archiwum (tylko odczyt).")
+            showToast(L10n.text("toast.dest_inside_archive"))
             return
         }
 
         // Copying from inside an archive extracts selected entries directly to the opposite pane.
         if let archiveLoc = srcTab.archiveLocation {
             if kind == .move {
-                showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+                showToast(L10n.format("toast.archive_read_only", archiveLoc.format.badgeLabel))
                 return
             }
             let entryPaths = targets.compactMap(\.archiveEntryPath)
             guard !entryPaths.isEmpty else {
-                showToast("Nie udało się odczytać ścieżek wewnątrz archiwum.")
+                showToast(L10n.text("toast.archive_entry_paths_failed"))
                 return
             }
             let fakeSources = targets.map { URL(fileURLWithPath: $0.name) }
@@ -1217,7 +1217,7 @@ final class AppState {
         }
 
         if kind == .move && srcTab.currentURL.standardizedFileURL == dstURL {
-            showToast("Oba panele wskazują ten sam katalog.")
+            showToast(L10n.text("toast.same_directory"))
             return
         }
 
@@ -1299,7 +1299,7 @@ final class AppState {
         let side = activePane
         let tab = pane(side).activeTab
         if let archiveLoc = tab.archiveLocation {
-            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            showToast(L10n.format("toast.archive_read_only", archiveLoc.format.badgeLabel))
             return
         }
         let dirURL = tab.currentURL.standardizedFileURL
@@ -1315,7 +1315,9 @@ final class AppState {
             newItemPrompt = nil
             let tab = pane(prompt.paneSide).activeTab
             tab.navigate(to: prompt.directoryURL, selectingChildURL: createdURL)
-            showToast(prompt.isFile ? "Utworzono plik: \(createdURL.lastPathComponent)" : "Utworzono folder: \(createdURL.lastPathComponent)")
+            showToast(prompt.isFile
+                ? L10n.format("toast.created_file", createdURL.lastPathComponent)
+                : L10n.format("toast.created_folder", createdURL.lastPathComponent))
             pane(prompt.paneSide).requestTableFocus()
             return nil
         } catch {
@@ -1331,11 +1333,11 @@ final class AppState {
     func requestInlineRename() {
         let targetPane = pane(activePane)
         if let archiveLoc = targetPane.activeTab.archiveLocation {
-            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            showToast(L10n.format("toast.archive_read_only", archiveLoc.format.badgeLabel))
             return
         }
         guard let entry = targetPane.activeTab.currentEntry, !entry.isParentLink else {
-            showToast("Wybierz plik lub folder do zmiany nazwy.")
+            showToast(L10n.text("toast.select_to_rename"))
             return
         }
         targetPane.beginInlineRename()
@@ -1358,9 +1360,9 @@ final class AppState {
                 tab.recomputeMarkMetrics()
             }
             tab.navigate(to: tab.currentURL, selectingChildURL: renamedURL)
-            showToast("Zmieniono nazwę: \(renamedURL.lastPathComponent)")
+            showToast(L10n.format("toast.renamed", renamedURL.lastPathComponent))
         } catch {
-            showToast("Błąd zmiany nazwy: \(error.localizedDescription)")
+            showToast(L10n.format("toast.rename_error", error.localizedDescription))
         }
         targetPane.requestTableFocus()
     }
@@ -1368,12 +1370,12 @@ final class AppState {
     func requestDelete(permanentOnly: Bool) {
         let side = activePane
         if let archiveLoc = pane(side).activeTab.archiveLocation {
-            showToast("Archiwum \(archiveLoc.format.badgeLabel) jest otwarte w trybie tylko do odczytu.")
+            showToast(L10n.format("toast.archive_read_only", archiveLoc.format.badgeLabel))
             return
         }
         let targets = actionTargets(in: side)
         guard !targets.isEmpty else {
-            showToast("Wybierz plik lub folder do usunięcia.")
+            showToast(L10n.text("toast.select_to_delete"))
             return
         }
         deletePrompt = DeletePrompt(targets: targets, permanentOnly: permanentOnly, paneSide: side)
@@ -1385,12 +1387,12 @@ final class AppState {
         let srcSide = activePane
         let srcTab = pane(srcSide).activeTab
         if let archiveLoc = srcTab.archiveLocation {
-            showToast("Nie można pakować z wnętrza archiwum \(archiveLoc.format.badgeLabel).")
+            showToast(L10n.format("toast.cannot_pack_from_archive", archiveLoc.format.badgeLabel))
             return
         }
         let targets = actionTargets(in: srcSide)
         guard !targets.isEmpty else {
-            showToast("Wybierz pliki lub foldery do spakowania.")
+            showToast(L10n.text("toast.select_to_pack"))
             return
         }
 
@@ -1418,7 +1420,7 @@ final class AppState {
         guard let prompt = packArchivePrompt else { return nil }
         var trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return "Nazwa archiwum nie może być pusta."
+            return L10n.text("toast.archive_name_empty")
         }
         if !trimmed.lowercased().hasSuffix(".zip") {
             trimmed += ".zip"
@@ -1453,15 +1455,15 @@ final class AppState {
         let srcSide = activePane
         let srcTab = pane(srcSide).activeTab
         if srcTab.isInsideArchive {
-            showToast("Użyj F5, aby wypakować zaznaczone pliki z wnętrza archiwum.")
+            showToast(L10n.text("toast.unpack_use_f5"))
             return
         }
         guard let entry = srcTab.currentEntry, !entry.isParentLink else {
-            showToast("Wybierz archiwum .zip lub .rar do rozpakowania.")
+            showToast(L10n.text("toast.select_archive_to_unpack"))
             return
         }
         guard entry.isArchive else {
-            showToast("Plik „\(entry.name)” nie jest archiwum .zip ani .rar.")
+            showToast(L10n.format("toast.not_supported_archive", entry.name))
             return
         }
 
@@ -1471,7 +1473,7 @@ final class AppState {
         unpackArchivePrompt = UnpackArchivePrompt(
             archiveURL: entry.url.standardizedFileURL,
             destinationDirectory: destDir.standardizedFileURL,
-            defaultSubfolderName: stem.isEmpty ? "wypakowane" : stem,
+            defaultSubfolderName: stem.isEmpty ? L10n.text("archive.default_subfolder") : stem,
             sourceSide: srcSide
         )
     }
@@ -1561,7 +1563,7 @@ final class AppState {
             self?.moveActiveSelection(by: delta)
         }
         if !controller.isVisible && quickLookTargetURL() == nil {
-            showToast("Wybierz plik lub folder do podglądu.")
+            showToast(L10n.text("toast.select_to_preview"))
             return
         }
         controller.toggle(url: quickLookTargetURL())
@@ -1657,7 +1659,7 @@ final class AppState {
                 let nextLoc = archiveLoc.appending(entry.name)
                 tab.enterArchive(at: nextLoc.archiveURL, innerPath: nextLoc.innerPath)
             } else {
-                showToast("Plik wewnątrz archiwum \(archiveLoc.format.badgeLabel) (tylko odczyt). Użyj F5, aby wypakować.")
+                showToast(L10n.format("toast.archive_file_read_only", archiveLoc.format.badgeLabel))
             }
         } else if entry.isArchive {
             tab.enterArchive(at: entry.url)

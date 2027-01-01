@@ -49,121 +49,121 @@ struct PaneCommanderApp: App {
         .defaultSize(width: 1180, height: 720)
         .windowToolbarStyle(.unifiedCompact(showsTitle: true))
         .commands {
-            CommandMenu("Nawigacja") {
-                Button("Przełącz panel (Tab)") {
+            CommandMenu(L10n.text("menu.navigation")) {
+                Button(L10n.text("menu.nav.switch_pane")) {
                     appState.switchActivePane()
                 }
 
-                Button("Edytuj ścieżkę") {
+                Button(L10n.text("menu.nav.edit_path")) {
                     appState.beginEditingPathInActivePane()
                 }
                 .keyboardShortcut("l", modifiers: .command)
 
-                Button("Ulubione") {
+                Button(L10n.text("menu.nav.bookmarks")) {
                     appState.toggleBookmarksPopover()
                 }
                 .keyboardShortcut("d", modifiers: .command)
 
-                Button("Szukaj...") {
+                Button(L10n.text("menu.nav.search")) {
                     appState.openSearchPalette()
                 }
                 .keyboardShortcut("f", modifiers: .command)
 
-                Button("Katalog nadrzędny") {
+                Button(L10n.text("menu.nav.parent")) {
                     appState.handleBackspaceInActivePane()
                 }
                 .keyboardShortcut(.upArrow, modifiers: .command)
 
-                Button("Otwórz zaznaczony element") {
+                Button(L10n.text("menu.nav.open_selected")) {
                     appState.activateCurrentItem(in: appState.activePane)
                 }
                 .keyboardShortcut(.downArrow, modifiers: .command)
 
                 Divider()
 
-                Button("Nowa karta") {
+                Button(L10n.text("menu.nav.new_tab")) {
                     appState.addTabInActivePane()
                 }
                 .keyboardShortcut("t", modifiers: .command)
 
-                Button("Zamknij kartę") {
+                Button(L10n.text("menu.nav.close_tab")) {
                     appState.closeActiveTab()
                 }
                 .keyboardShortcut("w", modifiers: .command)
                 .disabled(appState.pane(appState.activePane).tabs.count <= 1)
 
-                Button("Następna karta") {
+                Button(L10n.text("menu.nav.next_tab")) {
                     appState.cycleTabInActivePane(forward: true)
                 }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
 
-                Button("Poprzednia karta") {
+                Button(L10n.text("menu.nav.prev_tab")) {
                     appState.cycleTabInActivePane(forward: false)
                 }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
             }
 
-            CommandMenu("Operacje") {
-                Button("Podgląd QuickLook (F3)") {
+            CommandMenu(L10n.text("menu.operations")) {
+                Button(L10n.text("menu.ops.quicklook")) {
                     appState.toggleQuickLook()
                 }
 
                 Divider()
 
-                Button("Kopiuj (F5)") {
+                Button(L10n.text("menu.ops.copy")) {
                     appState.requestTransfer(kind: .copy)
                 }
 
-                Button("Spakuj do ZIP (⌥F5)") {
+                Button(L10n.text("menu.ops.pack_zip")) {
                     appState.requestPackZip()
                 }
 
-                Button("Rozpakuj archiwum (⌥F9)") {
+                Button(L10n.text("menu.ops.unpack")) {
                     appState.requestUnpackArchive()
                 }
 
-                Button("Przenieś (F6)") {
+                Button(L10n.text("menu.ops.move")) {
                     appState.requestTransfer(kind: .move)
                 }
 
-                Button("Zmień nazwę (⇧F6)") {
+                Button(L10n.text("menu.ops.rename")) {
                     appState.requestInlineRename()
                 }
 
                 Divider()
 
-                Button("Nowy folder (F7)") {
+                Button(L10n.text("menu.ops.new_folder")) {
                     appState.requestNewItem(isFile: false)
                 }
 
-                Button("Nowy plik (⇧F7)") {
+                Button(L10n.text("menu.ops.new_file")) {
                     appState.requestNewItem(isFile: true)
                 }
 
                 Divider()
 
-                Button("Usuń do Kosza (F8)") {
+                Button(L10n.text("menu.ops.trash")) {
                     appState.requestDelete(permanentOnly: false)
                 }
 
-                Button("Usuń na stałe (⇧F8)") {
+                Button(L10n.text("menu.ops.delete_permanently")) {
                     appState.requestDelete(permanentOnly: true)
                 }
 
                 Divider()
 
-                Button("Otwórz w Terminalu (F12)") {
+                Button(L10n.text("menu.ops.terminal")) {
                     appState.openTerminalInActivePane()
                 }
             }
 
-            CommandMenu("Widok") {
-                Button(appState.showHidden ? "Ukryj pliki ukryte" : "Pokaż pliki ukryte") {
+            CommandMenu(L10n.text("menu.view")) {
+                Button(appState.showHidden ? L10n.text("menu.view.hide_hidden") : L10n.text("menu.view.show_hidden")) {
                     appState.toggleShowHidden()
                 }
                 .keyboardShortcut(".", modifiers: .command)
 
-                Button("Odśwież aktywny panel") {
+                Button(L10n.text("menu.view.refresh")) {
                     appState.refreshActivePane()
                 }
                 .keyboardShortcut("r", modifiers: .command)

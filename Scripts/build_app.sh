@@ -62,7 +62,12 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>pl</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>pl</string>
+    </array>
     <key>CFBundleDisplayName</key>
     <string>PaneCommander</string>
     <key>CFBundleExecutable</key>
@@ -94,6 +99,15 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
 PLIST
 
 cp "${ICON_PATH}" "${RESOURCES_DIR}/AppIcon.icns"
+
+LOC_SRC_DIR="${REPO_ROOT}/Sources/PaneCommander/Resources/Localization"
+if [[ -d "${LOC_SRC_DIR}" ]]; then
+    for lproj in "${LOC_SRC_DIR}"/*.lproj; do
+        if [[ -d "${lproj}" ]]; then
+            cp -R "${lproj}" "${RESOURCES_DIR}/"
+        fi
+    done
+fi
 
 if [[ -d "${BIN_SRC_DIR}" ]]; then
     cp "${BIN_SRC_DIR}/unar" "${RESOURCES_DIR}/bin/unar"

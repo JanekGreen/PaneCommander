@@ -70,8 +70,8 @@ struct BookmarksPopoverView: View {
 
     private var tabSwitcher: some View {
         HStack(spacing: 0) {
-            tabButton(title: "Szukaj", tab: .search)
-            tabButton(title: "Organizuj", tab: .organize)
+            tabButton(title: L10n.text("bookmarks.tab.search"), tab: .search)
+            tabButton(title: L10n.text("bookmarks.tab.organize"), tab: .organize)
         }
     }
 
@@ -144,7 +144,7 @@ struct BookmarksPopoverView: View {
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 2) {
-                        Text("Ulubione foldery (\(items.favorites.count))")
+                        Text(L10n.format("bookmarks.section.favorites", items.favorites.count))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 12)
@@ -152,7 +152,7 @@ struct BookmarksPopoverView: View {
                             .padding(.bottom, 4)
 
                         if items.favorites.isEmpty {
-                            Text("Brak pasujących ulubionych")
+                            Text(L10n.text("bookmarks.empty.filtered"))
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 12)
@@ -173,7 +173,7 @@ struct BookmarksPopoverView: View {
                                 cursorIndex = min(cursorIndex, maxIdx)
                             } label: {
                                 HStack {
-                                    Text("Ostatnio odwiedzane")
+                                    Text(L10n.text("bookmarks.section.recent"))
                                         .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(.secondary)
                                     Spacer()
@@ -218,14 +218,14 @@ struct BookmarksPopoverView: View {
                 Text("Enter")
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
-                Text("otwórz / przełącz")
+                Text(L10n.text("bookmarks.hint.open"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
                 Spacer()
                 Text("⌘Enter")
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
-                Text("nowa karta")
+                Text(L10n.text("bookmarks.hint.new_tab"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
@@ -323,7 +323,7 @@ struct BookmarksPopoverView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "plus")
                         .font(.system(size: 11.5, weight: .semibold))
-                    Text("Dodaj bieżący katalog")
+                    Text(L10n.text("bookmarks.organize.add"))
                         .font(.system(size: 12, weight: .medium))
                     Text("(\(activeTab.displayTitle))")
                         .font(.system(size: 11, design: .monospaced))
@@ -346,7 +346,7 @@ struct BookmarksPopoverView: View {
             ScrollView(.vertical) {
                 LazyVStack(spacing: 6) {
                     if appState.bookmarks.isEmpty {
-                        Text("Brak ulubionych katalogów")
+                        Text(L10n.text("bookmarks.organize.empty"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 24)
@@ -389,7 +389,7 @@ struct BookmarksPopoverView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(index == 0)
-                .help("Przesuń w górę")
+                .help(L10n.text("bookmarks.organize.move_up.help"))
 
                 Button {
                     appState.moveBookmark(at: index, offset: 1)
@@ -401,7 +401,7 @@ struct BookmarksPopoverView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(index == appState.bookmarks.count - 1)
-                .help("Przesuń w dół")
+                .help(L10n.text("bookmarks.organize.move_down.help"))
 
                 Button {
                     appState.removeBookmark(at: index)
@@ -413,7 +413,7 @@ struct BookmarksPopoverView: View {
                         .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
-                .help("Usuń z ulubionych")
+                .help(L10n.text("bookmarks.organize.remove.help"))
             }
         }
         .padding(.horizontal, 10)
@@ -446,7 +446,7 @@ private struct BookmarkSearchField: NSViewRepresentable {
     func makeNSView(context: Context) -> BookmarkFocusableTextField {
         let field = BookmarkFocusableTextField()
         field.stringValue = text
-        field.placeholderString = "Filtruj ulubione foldery..."
+        field.placeholderString = L10n.text("bookmarks.search.placeholder")
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false

@@ -11,25 +11,25 @@ enum FileOperationKind: String, Sendable, Equatable {
 
     var displayTitle: String {
         switch self {
-        case .copy: return "Kopiowanie"
-        case .move: return "Przenoszenie"
-        case .trash: return "Do Kosza"
-        case .deletePermanently: return "Trwałe usuwanie"
-        case .packZip: return "Pakowanie ZIP"
-        case .unpackArchive: return "Rozpakowywanie"
-        case .extractArchiveEntries: return "Wypakowywanie z archiwum"
+        case .copy: return L10n.text("op.copy")
+        case .move: return L10n.text("op.move")
+        case .trash: return L10n.text("op.trash")
+        case .deletePermanently: return L10n.text("op.delete_permanently")
+        case .packZip: return L10n.text("op.pack_zip")
+        case .unpackArchive: return L10n.text("op.unpack_archive")
+        case .extractArchiveEntries: return L10n.text("op.extract_entries")
         }
     }
 
     var shortPillTitle: String {
         switch self {
-        case .copy: return "Kopiowanie"
-        case .move: return "Przenoszenie"
-        case .trash: return "Kosz"
-        case .deletePermanently: return "Usuwanie"
-        case .packZip: return "Pakowanie"
-        case .unpackArchive: return "Rozpakowywanie"
-        case .extractArchiveEntries: return "Wypakowywanie"
+        case .copy: return L10n.text("op.pill.copy")
+        case .move: return L10n.text("op.pill.move")
+        case .trash: return L10n.text("op.pill.trash")
+        case .deletePermanently: return L10n.text("op.pill.delete_permanently")
+        case .packZip: return L10n.text("op.pill.pack_zip")
+        case .unpackArchive: return L10n.text("op.pill.unpack_archive")
+        case .extractArchiveEntries: return L10n.text("op.pill.extract_entries")
         }
     }
 
@@ -140,15 +140,15 @@ enum FileMutationError: LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .emptyName:
-            return "Nazwa nie może być pusta."
+            return L10n.text("error.mutation.empty_name")
         case .invalidName(let name):
-            return "Nieprawidłowa nazwa: „\(name)”."
+            return L10n.format("error.mutation.invalid_name", name)
         case .alreadyExists(let name):
-            return "Element „\(name)” już istnieje."
+            return L10n.format("error.mutation.already_exists", name)
         case .sameDirectoryMove:
-            return "Oba panele wskazują ten sam katalog."
+            return L10n.text("error.mutation.same_dir_move")
         case .cannotCopyIntoSelf(let name):
-            return "Nie można skopiować lub przenieść folderu „\(name)” do samego siebie."
+            return L10n.format("error.mutation.copy_into_self", name)
         }
     }
 }

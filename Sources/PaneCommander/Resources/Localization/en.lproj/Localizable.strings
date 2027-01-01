@@ -1,0 +1,254 @@
+/* Table Columns */
+"column.name" = "Name";
+"column.ext" = "Ext.";
+"column.size" = "Size";
+"column.created" = "Created";
+"column.modified" = "Modified";
+
+/* Navigation & Menu */
+"nav.parent_folder" = "Parent folder";
+"menu.navigation" = "Navigation";
+"menu.nav.switch_pane" = "Switch Pane (Tab)";
+"menu.nav.edit_path" = "Edit Path";
+"menu.nav.bookmarks" = "Bookmarks";
+"menu.nav.search" = "Search...";
+"menu.nav.parent" = "Parent Folder";
+"menu.nav.open_selected" = "Open Selected Item";
+"menu.nav.new_tab" = "New Tab";
+"menu.nav.close_tab" = "Close Tab";
+"menu.nav.next_tab" = "Next Tab";
+"menu.nav.prev_tab" = "Previous Tab";
+
+"menu.operations" = "Operations";
+"menu.ops.quicklook" = "QuickLook Preview (F3)";
+"menu.ops.copy" = "Copy (F5)";
+"menu.ops.pack_zip" = "Pack to ZIP (⌥F5)";
+"menu.ops.unpack" = "Unpack Archive (⌥F9)";
+"menu.ops.move" = "Move (F6)";
+"menu.ops.rename" = "Rename (⇧F6)";
+"menu.ops.new_folder" = "New Folder (F7)";
+"menu.ops.new_file" = "New File (⇧F7)";
+"menu.ops.trash" = "Move to Trash (F8)";
+"menu.ops.delete_permanently" = "Delete Permanently (⇧F8)";
+"menu.ops.terminal" = "Open in Terminal (F12)";
+
+"menu.view" = "View";
+"menu.view.hide_hidden" = "Hide Hidden Files";
+"menu.view.show_hidden" = "Show Hidden Files";
+"menu.view.refresh" = "Refresh Active Pane";
+
+/* Toolbar */
+"toolbar.bookmarks" = "Bookmarks";
+"toolbar.bookmarks.help" = "Favorite folders (⌘D)";
+"toolbar.search" = "Search";
+"toolbar.search.help" = "Search via Spotlight or disk scan (⌘F)";
+"toolbar.dotfiles.help" = "Show or hide hidden files (⌘.)";
+"toolbar.queue.help" = "Background operation queue";
+"toolbar.queue.errors" = "%d error(s)";
+"toolbar.queue.done" = "%d done";
+
+/* Tabs & Breadcrumbs */
+"tab.new.help" = "New tab (⌘T)";
+"tab.close.help" = "Close tab (⌘W)";
+"breadcrumbs.parent.help" = "Parent folder (Backspace)";
+"breadcrumbs.edit.help" = "Edit path (⌘L)";
+
+/* Pane, Quick Filter & Status Bar */
+"pane.filter.label" = "Filter:";
+"pane.filter.no_matches" = "No matches";
+"pane.filter.clear.help" = "Clear filter (Esc)";
+"pane.status.selected" = "Sel.: %d (%@)";
+"pane.status.items" = "%d items";
+"pane.status.items_filtered" = "%d / %d items";
+"pane.status.free" = "Free: %@";
+
+/* Function Key Bar */
+"fn.view" = "View";
+"fn.view.help" = "QuickLook preview (F3)";
+"fn.copy" = "Copy";
+"fn.pack_zip" = "Pack ZIP";
+"fn.move" = "Move";
+"fn.rename" = "Rename";
+"fn.new_folder" = "New folder";
+"fn.new_file" = "New file";
+"fn.delete" = "Delete";
+"fn.delete_permanently" = "Delete permanently";
+"fn.unpack" = "Unpack";
+"fn.unpack.help" = "Unpack ZIP/RAR archive (⌥F9)";
+"fn.terminal" = "Terminal";
+"fn.terminal.help" = "Open in Terminal (F12)";
+
+/* Bookmarks Popover */
+"bookmarks.tab.search" = "Search";
+"bookmarks.tab.organize" = "Organize";
+"bookmarks.search.placeholder" = "Filter favorite folders...";
+"bookmarks.section.favorites" = "Favorite folders (%d)";
+"bookmarks.empty.filtered" = "No matching favorites";
+"bookmarks.section.recent" = "Recently visited";
+"bookmarks.hint.open" = "open / switch";
+"bookmarks.hint.new_tab" = "new tab";
+"bookmarks.organize.add" = "Add current folder";
+"bookmarks.organize.empty" = "No favorite folders";
+"bookmarks.organize.move_up.help" = "Move up";
+"bookmarks.organize.move_down.help" = "Move down";
+"bookmarks.organize.remove.help" = "Remove from favorites";
+"bookmarks.badge.active" = "Active tab";
+"bookmarks.badge.tab" = "Tab #%d";
+"bookmarks.feedback.missing" = "Folder does not exist: %@";
+"bookmarks.feedback.duplicate" = "Folder is already in favorites.";
+
+/* Relative Time */
+"time.just_now" = "just now";
+"time.minutes_ago" = "%d min ago";
+"time.hours_ago" = "%d hr ago";
+"time.days_ago" = "%d days ago";
+
+/* Search Palette */
+"search.mode.spotlight" = "Spotlight (index)";
+"search.mode.disk_scan" = "Disk scan (+hidden)";
+"search.placeholder" = "Search in %@...";
+"search.scope" = "Scope: %@";
+"search.empty.title" = "Enter a file name or pattern (e.g. *.swift)";
+"search.empty.spotlight" = "Uses the Spotlight index for instant results";
+"search.empty.disk_scan" = "Recursively scans disk, including hidden files and folders";
+"search.no_results" = "No results for “%@”";
+"search.try_disk_scan" = "Try disk scan (+hidden)";
+"search.footer.limit" = "Showing first %d results (limit)";
+"search.footer.count" = "Results: %d";
+"search.footer.searching" = "Searching...";
+"search.footer.ready" = "Ready";
+"search.footer.hints" = "↑↓ navigate · Enter reveal file · Esc close";
+
+/* Queue Popover */
+"queue.title" = "Background Operation Queue";
+"queue.clear_finished" = "Clear finished";
+"queue.empty" = "No operations in queue";
+"queue.items_progress" = "%d / %d items";
+"queue.cancel" = "Cancel";
+"queue.status.queued" = "Queued";
+"queue.status.completed" = "Completed";
+"queue.status.cancelled" = "Cancelled";
+"queue.status.failed" = "Error";
+
+/* Operations */
+"op.copy" = "Copying";
+"op.move" = "Moving";
+"op.trash" = "Move to Trash";
+"op.delete_permanently" = "Permanent Delete";
+"op.pack_zip" = "Packing ZIP";
+"op.unpack_archive" = "Unpacking";
+"op.extract_entries" = "Extracting from archive";
+"op.pill.copy" = "Copying";
+"op.pill.move" = "Moving";
+"op.pill.trash" = "Trash";
+"op.pill.delete_permanently" = "Deleting";
+"op.pill.pack_zip" = "Packing";
+"op.pill.unpack_archive" = "Unpacking";
+"op.pill.extract_entries" = "Extracting";
+"op.title.single" = "%@: %@";
+"op.title.multi" = "%@: %d items";
+"op.title.pack_single" = "Packing: %@ → %@";
+"op.title.pack_multi" = "Packing: %d items → %@";
+"op.title.unpack" = "Unpacking: %@";
+"op.title.extract_single" = "Extracting: %@";
+"op.title.extract_multi" = "Extracting: %d items";
+
+/* Copy Suffix */
+"copy.suffix.first" = " (copy)";
+"copy.suffix.numbered" = " (copy %d)";
+
+/* Sheets: Common */
+"common.cancel" = "Cancel";
+"common.create" = "Create";
+
+/* Sheets: New Item */
+"sheet.new_file.title" = "New File (⇧F7)";
+"sheet.new_folder.title" = "New Folder (F7)";
+"sheet.new_file.placeholder" = "e.g. notes.txt";
+"sheet.new_folder.placeholder" = "e.g. NewFolder";
+"sheet.new_file.default" = "new_file.txt";
+"sheet.new_folder.default" = "NewFolder";
+
+/* Sheets: Delete */
+"sheet.delete.multi" = "%d selected items";
+"sheet.delete.permanent.title" = "Delete %@ permanently? (⇧F8)";
+"sheet.delete.trash.title" = "Delete %@ (F8)";
+"sheet.delete.permanent.message" = "These items will be immediately and permanently deleted, bypassing the Trash. This action cannot be undone.";
+"sheet.delete.trash.message" = "By default, items are moved to the macOS Trash. You can also delete them permanently (⇧F8).";
+"sheet.delete.more_items" = "… and %d more";
+"sheet.delete.permanent.button" = "Delete Permanently";
+"sheet.delete.trash.button" = "Move to Trash";
+
+/* Sheets: Conflict */
+"sheet.conflict.title" = "Name conflict in destination folder";
+"sheet.conflict.message" = "Folder “%@” already contains items with the same names (%d):";
+"sheet.conflict.skip" = "Skip";
+"sheet.conflict.keep_both" = "Keep Both";
+"sheet.conflict.overwrite" = "Overwrite";
+
+/* Sheets: Archives */
+"sheet.pack.title" = "Pack to ZIP Archive (⌥F5)";
+"sheet.pack.single" = "Item: “%@”";
+"sheet.pack.multi" = "Selected items: %d";
+"sheet.pack.placeholder" = "e.g. archive.zip";
+"sheet.pack.destination" = "Destination folder:";
+"sheet.pack.opposite_pane" = "Opposite pane";
+"sheet.pack.current_pane" = "Current pane";
+"sheet.pack.button" = "Pack";
+"sheet.unpack.title" = "Unpack %@ Archive (⌥F9)";
+"sheet.unpack.archive" = "Archive: “%@”";
+"sheet.unpack.subfolder" = "Unpack into subfolder “%@/”";
+"sheet.unpack.destination" = "Destination folder:";
+"sheet.unpack.button" = "Unpack";
+"archive.default_subfolder" = "extracted";
+
+/* Toasts */
+"toast.error" = "Error: %@";
+"toast.select_for_operation" = "Select a file or folder first.";
+"toast.dest_inside_archive" = "Destination pane is inside an archive (read-only).";
+"toast.archive_read_only" = "%@ archive is opened in read-only mode.";
+"toast.archive_entry_paths_failed" = "Could not read paths inside the archive.";
+"toast.same_directory" = "Both panes point to the same folder.";
+"toast.created_file" = "Created file: %@";
+"toast.created_folder" = "Created folder: %@";
+"toast.select_to_rename" = "Select a file or folder to rename.";
+"toast.renamed" = "Renamed: %@";
+"toast.rename_error" = "Rename failed: %@";
+"toast.select_to_delete" = "Select a file or folder to delete.";
+"toast.cannot_pack_from_archive" = "Cannot pack from inside a %@ archive.";
+"toast.select_to_pack" = "Select files or folders to pack.";
+"toast.archive_name_empty" = "Archive name cannot be empty.";
+"toast.unpack_use_f5" = "Use F5 to extract selected files from inside an archive.";
+"toast.select_archive_to_unpack" = "Select a .zip or .rar archive to unpack.";
+"toast.not_supported_archive" = "File “%@” is not a .zip or .rar archive.";
+"toast.select_to_preview" = "Select a file or folder to preview.";
+"toast.archive_file_read_only" = "File inside %@ archive (read-only). Use F5 to extract.";
+
+/* Errors */
+"error.exit_code" = "Exit code %d";
+"error.path.empty" = "Path cannot be empty.";
+"error.path.not_found" = "Path does not exist: %@";
+"error.path.not_directory" = "Path is not a directory: %@";
+"error.mutation.empty_name" = "Name cannot be empty.";
+"error.mutation.invalid_name" = "Invalid name: “%@”.";
+"error.mutation.already_exists" = "Item “%@” already exists.";
+"error.mutation.same_dir_move" = "Both panes point to the same folder.";
+"error.mutation.copy_into_self" = "Cannot copy or move folder “%@” into itself.";
+"error.terminal.dir_not_found" = "Directory does not exist: %@";
+"error.terminal.not_found" = "Terminal.app could not be found.";
+"error.archive.unreadable" = "Cannot read archive: %@";
+"error.archive.invalid_format" = "Invalid archive format: %@";
+"error.archive.process_failed_empty" = "Tool %@ failed.";
+"error.archive.process_failed" = "%@ error: %@";
+"error.archive.unsafe_path" = "Unsafe path inside archive: %@";
+"error.archive.empty_selection" = "No items selected to pack.";
+"error.archive.unsupported" = "File “%@” is not a supported archive (.zip, .rar).";
+"error.archive.password_protected" = "Archive “%@” is password-protected (currently unsupported).";
+"error.archive.too_small" = "File is too small.";
+"error.archive.no_eocd" = "End of Central Directory (EOCD) header not found.";
+"error.archive.corrupt_cd" = "Corrupted Central Directory offset.";
+"error.archive.lsar_parse" = "Failed to read RAR file list (lsar).";
+"error.archive.missing_dest" = "Missing destination archive path.";
+"error.archive.missing_paths" = "Missing archive path or destination directory.";
+"error.archive.missing_entries" = "Missing entries to extract.";
+"error.op.missing_destination" = "Missing destination directory.";

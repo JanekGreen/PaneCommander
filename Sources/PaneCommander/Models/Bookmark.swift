@@ -50,9 +50,9 @@ enum BookmarkTabBadge: Equatable, Sendable {
     var title: String {
         switch self {
         case .activeTab:
-            return "Aktywna karta"
+            return L10n.text("bookmarks.badge.active")
         case .openTab(let number):
-            return "Karta #\(number)"
+            return L10n.format("bookmarks.badge.tab", number)
         }
     }
 }
@@ -121,17 +121,17 @@ enum BookmarkFormatting {
     static func relativeTime(from date: Date, now: Date = Date()) -> String {
         let elapsed = max(0, Int(now.timeIntervalSince(date)))
         if elapsed < 60 {
-            return "przed chwilą"
+            return L10n.text("time.just_now")
         }
         let minutes = elapsed / 60
         if minutes < 60 {
-            return "\(minutes) min temu"
+            return L10n.format("time.minutes_ago", minutes)
         }
         let hours = minutes / 60
         if hours < 24 {
-            return "\(hours) godz. temu"
+            return L10n.format("time.hours_ago", hours)
         }
         let days = hours / 24
-        return "\(days) dni temu"
+        return L10n.format("time.days_ago", days)
     }
 }

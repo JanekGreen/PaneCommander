@@ -86,7 +86,7 @@ struct BreadcrumbsBar: View {
             }
             .buttonStyle(.borderless)
             .disabled(!tab.isInsideArchive && FileSystemService.parentURL(of: tab.currentURL) == nil)
-            .help("Katalog nadrzędny (Backspace)")
+            .help(L10n.text("breadcrumbs.parent.help"))
 
             if let archiveLoc = tab.archiveLocation {
                 archiveBreadcrumbTrail(archiveLoc)
@@ -110,7 +110,7 @@ struct BreadcrumbsBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Edytuj ścieżkę (⌘L)")
+            .help(L10n.text("breadcrumbs.edit.help"))
         }
     }
 

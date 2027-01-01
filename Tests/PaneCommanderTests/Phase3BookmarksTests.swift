@@ -82,9 +82,9 @@ struct Phase3BookmarksTests {
         let all = appState.filteredBookmarkItems(query: "")
         #expect(all.favorites.count == 3)
         #expect(all.favorites[0].badge == .activeTab)
-        #expect(all.favorites[0].badge?.title == "Aktywna karta")
+        #expect(all.favorites[0].badge?.title == L10n.text("bookmarks.badge.active"))
         #expect(all.favorites[1].badge == .openTab(number: 2))
-        #expect(all.favorites[1].badge?.title == "Karta #2")
+        #expect(all.favorites[1].badge?.title == L10n.format("bookmarks.badge.tab", 2))
         // Gamma is open only in the inactive right pane, so it must NOT receive a badge
         #expect(all.favorites[2].badge == nil)
 

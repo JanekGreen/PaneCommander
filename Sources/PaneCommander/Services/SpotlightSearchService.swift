@@ -6,8 +6,8 @@ enum SearchMode: String, CaseIterable, Sendable, Equatable {
 
     var title: String {
         switch self {
-        case .spotlight: return "Spotlight (indeks)"
-        case .diskScan: return "Skanowanie dysku (+ukryte)"
+        case .spotlight: return L10n.text("search.mode.spotlight")
+        case .diskScan: return L10n.text("search.mode.disk_scan")
         }
     }
 }

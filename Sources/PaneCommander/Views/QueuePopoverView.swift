@@ -14,11 +14,11 @@ struct QueuePopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Kolejka operacji w tle")
+                Text(L10n.text("queue.title"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
                 if hasFinished {
-                    Button("Wyczyść ukończone") {
+                    Button(L10n.text("queue.clear_finished")) {
                         appState.clearFinishedOperations()
                     }
                     .buttonStyle(.plain)
@@ -32,7 +32,7 @@ struct QueuePopoverView: View {
             Divider()
 
             if jobs.isEmpty {
-                Text("Brak operacji w kolejce")
+                Text(L10n.text("queue.empty"))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 24)
@@ -79,7 +79,7 @@ struct QueuePopoverView: View {
                     if job.status == .running {
                         let bytesText = job.bytesTotal > 0
                             ? "\(FileFormatters.formatSize(job.bytesCompleted, isDirectory: false, isParentLink: false)) / \(FileFormatters.formatSize(job.bytesTotal, isDirectory: false, isParentLink: false))"
-                            : "\(job.itemsCompleted) / \(job.itemsTotal) elem."
+                            : L10n.format("queue.items_progress", job.itemsCompleted, job.itemsTotal)
                         let speedText = FileOperationHelpers.formatSpeed(job.bytesPerSecond)
                         let detail = speedText.isEmpty ? bytesText : "\(bytesText) · \(speedText)"
                         Text(detail)
@@ -98,7 +98,7 @@ struct QueuePopoverView: View {
                 Spacer()
 
                 if job.status.isActive {
-                    Button("Anuluj") {
+                    Button(L10n.text("queue.cancel")) {
                         appState.cancelOperation(id: job.id)
                     }
                     .buttonStyle(.bordered)
@@ -121,7 +121,7 @@ struct QueuePopoverView: View {
     private func statusLabel(for job: FileOperationJob) -> some View {
         switch job.status {
         case .queued:
-            Text("W kolejce")
+            Text(L10n.text("queue.status.queued"))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary)
         case .running:
@@ -130,15 +130,15 @@ struct QueuePopoverView: View {
                 .monospacedDigit()
                 .foregroundStyle(Color.accentColor)
         case .completed:
-            Text("Ukończono")
+            Text(L10n.text("queue.status.completed"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.green)
         case .cancelled:
-            Text("Anulowano")
+            Text(L10n.text("queue.status.cancelled"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.orange)
         case .failed:
-            Text("Błąd")
+            Text(L10n.text("queue.status.failed"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.red)
         }

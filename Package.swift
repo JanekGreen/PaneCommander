@@ -4,6 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "PaneCommander",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v15)
     ],
@@ -16,7 +17,8 @@ let package = Package(
             path: "Sources/PaneCommander",
             resources: [
                 .copy("Resources/bin"),
-                .copy("Resources/AppIcon.icns")
+                .copy("Resources/AppIcon.icns"),
+                .process("Resources/Localization")
             ]
         ),
         .testTarget(

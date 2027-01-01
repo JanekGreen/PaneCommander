@@ -1,0 +1,254 @@
+/* Kolumny tabeli */
+"column.name" = "Nazwa";
+"column.ext" = "Roz.";
+"column.size" = "Rozmiar";
+"column.created" = "Utworzono";
+"column.modified" = "Zmodyfikowano";
+
+/* Nawigacja i menu */
+"nav.parent_folder" = "Katalog nadrzędny";
+"menu.navigation" = "Nawigacja";
+"menu.nav.switch_pane" = "Przełącz panel (Tab)";
+"menu.nav.edit_path" = "Edytuj ścieżkę";
+"menu.nav.bookmarks" = "Ulubione";
+"menu.nav.search" = "Szukaj...";
+"menu.nav.parent" = "Katalog nadrzędny";
+"menu.nav.open_selected" = "Otwórz zaznaczony element";
+"menu.nav.new_tab" = "Nowa karta";
+"menu.nav.close_tab" = "Zamknij kartę";
+"menu.nav.next_tab" = "Następna karta";
+"menu.nav.prev_tab" = "Poprzednia karta";
+
+"menu.operations" = "Operacje";
+"menu.ops.quicklook" = "Podgląd QuickLook (F3)";
+"menu.ops.copy" = "Kopiuj (F5)";
+"menu.ops.pack_zip" = "Spakuj do ZIP (⌥F5)";
+"menu.ops.unpack" = "Rozpakuj archiwum (⌥F9)";
+"menu.ops.move" = "Przenieś (F6)";
+"menu.ops.rename" = "Zmień nazwę (⇧F6)";
+"menu.ops.new_folder" = "Nowy folder (F7)";
+"menu.ops.new_file" = "Nowy plik (⇧F7)";
+"menu.ops.trash" = "Usuń do Kosza (F8)";
+"menu.ops.delete_permanently" = "Usuń na stałe (⇧F8)";
+"menu.ops.terminal" = "Otwórz w Terminalu (F12)";
+
+"menu.view" = "Widok";
+"menu.view.hide_hidden" = "Ukryj pliki ukryte";
+"menu.view.show_hidden" = "Pokaż pliki ukryte";
+"menu.view.refresh" = "Odśwież aktywny panel";
+
+/* Pasek narzędzi */
+"toolbar.bookmarks" = "Ulubione";
+"toolbar.bookmarks.help" = "Ulubione katalogi (⌘D)";
+"toolbar.search" = "Szukaj";
+"toolbar.search.help" = "Szukaj przez Spotlight lub skanowanie dysku (⌘F)";
+"toolbar.dotfiles.help" = "Pokaż lub ukryj pliki ukryte (⌘.)";
+"toolbar.queue.help" = "Kolejka operacji w tle";
+"toolbar.queue.errors" = "%d błąd";
+"toolbar.queue.done" = "%d ukończ.";
+
+/* Zakładki i Breadcrumbs */
+"tab.new.help" = "Nowa karta (⌘T)";
+"tab.close.help" = "Zamknij kartę (⌘W)";
+"breadcrumbs.parent.help" = "Katalog nadrzędny (Backspace)";
+"breadcrumbs.edit.help" = "Edytuj ścieżkę (⌘L)";
+
+/* Panel, szybki filtr i pasek statusu */
+"pane.filter.label" = "Filtr:";
+"pane.filter.no_matches" = "Brak dopasowań";
+"pane.filter.clear.help" = "Wyczyść filtr (Esc)";
+"pane.status.selected" = "Zazn.: %d (%@)";
+"pane.status.items" = "%d elem.";
+"pane.status.items_filtered" = "%d / %d elem.";
+"pane.status.free" = "Wolne: %@";
+
+/* Dolny pasek klawiszy funkcyjnych */
+"fn.view" = "Podgląd";
+"fn.view.help" = "Podgląd QuickLook (F3)";
+"fn.copy" = "Kopiuj";
+"fn.pack_zip" = "Spakuj ZIP";
+"fn.move" = "Przenieś";
+"fn.rename" = "Zmień nazwę";
+"fn.new_folder" = "Nowy folder";
+"fn.new_file" = "Nowy plik";
+"fn.delete" = "Usuń";
+"fn.delete_permanently" = "Usuń trwale";
+"fn.unpack" = "Rozpakuj";
+"fn.unpack.help" = "Rozpakuj archiwum ZIP/RAR (⌥F9)";
+"fn.terminal" = "Terminal";
+"fn.terminal.help" = "Otwórz w Terminalu (F12)";
+
+/* Popover Ulubione */
+"bookmarks.tab.search" = "Szukaj";
+"bookmarks.tab.organize" = "Organizuj";
+"bookmarks.search.placeholder" = "Filtruj ulubione foldery...";
+"bookmarks.section.favorites" = "Ulubione foldery (%d)";
+"bookmarks.empty.filtered" = "Brak pasujących ulubionych";
+"bookmarks.section.recent" = "Ostatnio odwiedzane";
+"bookmarks.hint.open" = "otwórz / przełącz";
+"bookmarks.hint.new_tab" = "nowa karta";
+"bookmarks.organize.add" = "Dodaj bieżący katalog";
+"bookmarks.organize.empty" = "Brak ulubionych katalogów";
+"bookmarks.organize.move_up.help" = "Przesuń w górę";
+"bookmarks.organize.move_down.help" = "Przesuń w dół";
+"bookmarks.organize.remove.help" = "Usuń z ulubionych";
+"bookmarks.badge.active" = "Aktywna karta";
+"bookmarks.badge.tab" = "Karta #%d";
+"bookmarks.feedback.missing" = "Katalog nie istnieje: %@";
+"bookmarks.feedback.duplicate" = "Katalog jest już na liście ulubionych.";
+
+/* Czas względny */
+"time.just_now" = "przed chwilą";
+"time.minutes_ago" = "%d min temu";
+"time.hours_ago" = "%d godz. temu";
+"time.days_ago" = "%d dni temu";
+
+/* Paleta wyszukiwania */
+"search.mode.spotlight" = "Spotlight (indeks)";
+"search.mode.disk_scan" = "Skanowanie dysku (+ukryte)";
+"search.placeholder" = "Szukaj w %@...";
+"search.scope" = "Zakres: %@";
+"search.empty.title" = "Wpisz nazwę pliku lub wzorzec (np. *.swift)";
+"search.empty.spotlight" = "Używa indeksu Spotlight dla błyskawicznych wyników";
+"search.empty.disk_scan" = "Rekurencyjnie skanuje dysk, w tym pliki i katalogi ukryte";
+"search.no_results" = "Brak wyników dla „%@”";
+"search.try_disk_scan" = "Spróbuj skanowania dysku (+ukryte)";
+"search.footer.limit" = "Pokazano pierwsze %d wyników (limit)";
+"search.footer.count" = "Wyniki: %d";
+"search.footer.searching" = "Szukanie...";
+"search.footer.ready" = "Gotowe";
+"search.footer.hints" = "↑↓ nawigacja · Enter przejdź do pliku · Esc zamknij";
+
+/* Popover kolejki */
+"queue.title" = "Kolejka operacji w tle";
+"queue.clear_finished" = "Wyczyść ukończone";
+"queue.empty" = "Brak operacji w kolejce";
+"queue.items_progress" = "%d / %d elem.";
+"queue.cancel" = "Anuluj";
+"queue.status.queued" = "W kolejce";
+"queue.status.completed" = "Ukończono";
+"queue.status.cancelled" = "Anulowano";
+"queue.status.failed" = "Błąd";
+
+/* Operacje */
+"op.copy" = "Kopiowanie";
+"op.move" = "Przenoszenie";
+"op.trash" = "Do Kosza";
+"op.delete_permanently" = "Trwałe usuwanie";
+"op.pack_zip" = "Pakowanie ZIP";
+"op.unpack_archive" = "Rozpakowywanie";
+"op.extract_entries" = "Wypakowywanie z archiwum";
+"op.pill.copy" = "Kopiowanie";
+"op.pill.move" = "Przenoszenie";
+"op.pill.trash" = "Kosz";
+"op.pill.delete_permanently" = "Usuwanie";
+"op.pill.pack_zip" = "Pakowanie";
+"op.pill.unpack_archive" = "Rozpakowywanie";
+"op.pill.extract_entries" = "Wypakowywanie";
+"op.title.single" = "%@: %@";
+"op.title.multi" = "%@: %d elem.";
+"op.title.pack_single" = "Pakowanie: %@ → %@";
+"op.title.pack_multi" = "Pakowanie: %d elem. → %@";
+"op.title.unpack" = "Rozpakowywanie: %@";
+"op.title.extract_single" = "Wypakowywanie: %@";
+"op.title.extract_multi" = "Wypakowywanie: %d elem.";
+
+/* Sufiks kopii */
+"copy.suffix.first" = " (kopia)";
+"copy.suffix.numbered" = " (kopia %d)";
+
+/* Okna dialogowe: wspólne */
+"common.cancel" = "Anuluj";
+"common.create" = "Utwórz";
+
+/* Okno: Nowy plik / folder */
+"sheet.new_file.title" = "Nowy plik (⇧F7)";
+"sheet.new_folder.title" = "Nowy folder (F7)";
+"sheet.new_file.placeholder" = "np. notatki.txt";
+"sheet.new_folder.placeholder" = "np. NowyFolder";
+"sheet.new_file.default" = "nowy_plik.txt";
+"sheet.new_folder.default" = "NowyFolder";
+
+/* Okno: Usuwanie */
+"sheet.delete.multi" = "%d zaznaczonych elementów";
+"sheet.delete.permanent.title" = "Usunąć trwale %@? (⇧F8)";
+"sheet.delete.trash.title" = "Usuń %@ (F8)";
+"sheet.delete.permanent.message" = "Te elementy zostaną natychmiast i trwale usunięte z dysku z pominięciem Kosza. Tej operacji nie można cofnąć.";
+"sheet.delete.trash.message" = "Domyślnie elementy zostaną przeniesione do systemowego Kosza macOS. Możesz też usunąć je na stałe (⇧F8).";
+"sheet.delete.more_items" = "… i jeszcze %d";
+"sheet.delete.permanent.button" = "Usuń na stałe";
+"sheet.delete.trash.button" = "Do Kosza";
+
+/* Okno: Konflikt nazw */
+"sheet.conflict.title" = "Konflikt nazw w katalogu docelowym";
+"sheet.conflict.message" = "W katalogu „%@” istnieją już elementy o tych samych nazwach (%d):";
+"sheet.conflict.skip" = "Pomiń";
+"sheet.conflict.keep_both" = "Zachowaj oba";
+"sheet.conflict.overwrite" = "Nadpisz";
+
+/* Okna: Archiwa */
+"sheet.pack.title" = "Spakuj do archiwum ZIP (⌥F5)";
+"sheet.pack.single" = "Element: „%@”";
+"sheet.pack.multi" = "Liczba elementów: %d";
+"sheet.pack.placeholder" = "np. archiwum.zip";
+"sheet.pack.destination" = "Katalog docelowy:";
+"sheet.pack.opposite_pane" = "Przeciwny panel";
+"sheet.pack.current_pane" = "Bieżący panel";
+"sheet.pack.button" = "Spakuj";
+"sheet.unpack.title" = "Rozpakuj archiwum %@ (⌥F9)";
+"sheet.unpack.archive" = "Archiwum: „%@”";
+"sheet.unpack.subfolder" = "Rozpakuj do podfolderu „%@/”";
+"sheet.unpack.destination" = "Katalog docelowy:";
+"sheet.unpack.button" = "Rozpakuj";
+"archive.default_subfolder" = "wypakowane";
+
+/* Toasty */
+"toast.error" = "Błąd: %@";
+"toast.select_for_operation" = "Wybierz plik lub folder do operacji.";
+"toast.dest_inside_archive" = "Panel docelowy jest wewnątrz archiwum (tylko odczyt).";
+"toast.archive_read_only" = "Archiwum %@ jest otwarte w trybie tylko do odczytu.";
+"toast.archive_entry_paths_failed" = "Nie udało się odczytać ścieżek wewnątrz archiwum.";
+"toast.same_directory" = "Oba panele wskazują ten sam katalog.";
+"toast.created_file" = "Utworzono plik: %@";
+"toast.created_folder" = "Utworzono folder: %@";
+"toast.select_to_rename" = "Wybierz plik lub folder do zmiany nazwy.";
+"toast.renamed" = "Zmieniono nazwę: %@";
+"toast.rename_error" = "Błąd zmiany nazwy: %@";
+"toast.select_to_delete" = "Wybierz plik lub folder do usunięcia.";
+"toast.cannot_pack_from_archive" = "Nie można pakować z wnętrza archiwum %@.";
+"toast.select_to_pack" = "Wybierz pliki lub foldery do spakowania.";
+"toast.archive_name_empty" = "Nazwa archiwum nie może być pusta.";
+"toast.unpack_use_f5" = "Użyj F5, aby wypakować zaznaczone pliki z wnętrza archiwum.";
+"toast.select_archive_to_unpack" = "Wybierz archiwum .zip lub .rar do rozpakowania.";
+"toast.not_supported_archive" = "Plik „%@” nie jest archiwum .zip ani .rar.";
+"toast.select_to_preview" = "Wybierz plik lub folder do podglądu.";
+"toast.archive_file_read_only" = "Plik wewnątrz archiwum %@ (tylko odczyt). Użyj F5, aby wypakować.";
+
+/* Błędy */
+"error.exit_code" = "Kod wyjścia %d";
+"error.path.empty" = "Ścieżka nie może być pusta.";
+"error.path.not_found" = "Ścieżka nie istnieje: %@";
+"error.path.not_directory" = "Ścieżka nie jest katalogiem: %@";
+"error.mutation.empty_name" = "Nazwa nie może być pusta.";
+"error.mutation.invalid_name" = "Nieprawidłowa nazwa: „%@”.";
+"error.mutation.already_exists" = "Element „%@” już istnieje.";
+"error.mutation.same_dir_move" = "Oba panele wskazują ten sam katalog.";
+"error.mutation.copy_into_self" = "Nie można skopiować lub przenieść folderu „%@” do samego siebie.";
+"error.terminal.dir_not_found" = "Katalog nie istnieje: %@";
+"error.terminal.not_found" = "Nie znaleziono aplikacji Terminal.app.";
+"error.archive.unreadable" = "Nie można odczytać archiwum: %@";
+"error.archive.invalid_format" = "Nieprawidłowy format archiwum: %@";
+"error.archive.process_failed_empty" = "Błąd narzędzia %@.";
+"error.archive.process_failed" = "Błąd %@: %@";
+"error.archive.unsafe_path" = "Niebezpieczna ścieżka wewnątrz archiwum: %@";
+"error.archive.empty_selection" = "Brak wybranych elementów do spakowania.";
+"error.archive.unsupported" = "Plik „%@” nie jest obsługiwanym archiwum (.zip, .rar).";
+"error.archive.password_protected" = "Archiwum „%@” jest zabezpieczone hasłem (obecnie nieobsługiwane).";
+"error.archive.too_small" = "Plik jest za mały.";
+"error.archive.no_eocd" = "Nie znaleziono nagłówka EOCD.";
+"error.archive.corrupt_cd" = "Uszkodzony offset Central Directory.";
+"error.archive.lsar_parse" = "Nie udało się odczytać listy plików RAR (lsar).";
+"error.archive.missing_dest" = "Brak ścieżki docelowej archiwum.";
+"error.archive.missing_paths" = "Brak ścieżki archiwum lub katalogu docelowego.";
+"error.archive.missing_entries" = "Brak danych wpisów do wypakowania.";
+"error.op.missing_destination" = "Brak katalogu docelowego.";

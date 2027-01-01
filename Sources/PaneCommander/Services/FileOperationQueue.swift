@@ -21,6 +21,12 @@ enum FileOperationHelpers {
         return .success(trimmed)
     }
 
+    static func copySuffix(attempt: Int) -> String {
+        attempt == 1
+            ? L10n.text("copy.suffix.first")
+            : L10n.format("copy.suffix.numbered", attempt)
+    }
+
     static func uniqueDestinationURL(for url: URL) -> URL {
         let fm = FileManager.default
         let standardized = url.standardizedFileURL
@@ -41,7 +47,7 @@ enum FileOperationHelpers {
 
         var attempt = 1
         while true {
-            let suffix = attempt == 1 ? " (kopia)" : " (kopia \(attempt))"
+            let suffix = copySuffix(attempt: attempt)
             let candidateName = ext.isEmpty ? "\(baseName)\(suffix)" : "\(baseName)\(suffix).\(ext)"
             let candidateURL = parent.appendingPathComponent(candidateName).standardizedFileURL
             if !fm.fileExists(atPath: candidateURL.path) {
@@ -236,9 +242,9 @@ actor FileOperationQueue {
         let dest = destinationDirectory?.standardizedFileURL
         let title: String
         if sources.count == 1 {
-            title = "\(kind.displayTitle): \(sources[0].lastPathComponent)"
+            title = L10n.format("op.title.single", kind.displayTitle, sources[0].lastPathComponent)
         } else {
-            title = "\(kind.displayTitle): \(sources.count) elem."
+            title = L10n.format("op.title.multi", kind.displayTitle, sources.count)
         }
         let fromName = sources.first?.deletingLastPathComponent().lastPathComponent ?? ""
         let toName = dest?.lastPathComponent
@@ -288,8 +294,8 @@ actor FileOperationQueue {
         let destZip = destinationZipURL.standardizedFileURL
         let fromName = sources.first?.deletingLastPathComponent().lastPathComponent ?? ""
         let title = sources.count == 1
-            ? "Pakowanie: \(sources[0].lastPathComponent) → \(destZip.lastPathComponent)"
-            : "Pakowanie: \(sources.count) elem. → \(destZip.lastPathComponent)"
+            ? L10n.format("op.title.pack_single", sources[0].lastPathComponent, destZip.lastPathComponent)
+            : L10n.format("op.title.pack_multi", sources.count, destZip.lastPathComponent)
 
         let jobID = UUID()
         let job = FileOperationJob(
@@ -339,7 +345,7 @@ actor FileOperationQueue {
             kind: .unpackArchive,
             sourceURLs: [standardizedArchive],
             destinationDirectory: destDir,
-            title: "Rozpakowywanie: \(standardizedArchive.lastPathComponent)",
+            title: L10n.format("op.title.unpack", standardizedArchive.lastPathComponent),
             fromName: standardizedArchive.lastPathComponent,
             toName: destDir.lastPathComponent,
             status: .queued,
@@ -377,8 +383,8 @@ actor FileOperationQueue {
         let standardizedArchive = archiveURL.standardizedFileURL
         let destDir = destinationDirectory.standardizedFileURL
         let title = entryPaths.count == 1
-            ? "Wypakowywanie: \((entryPaths[0] as NSString).lastPathComponent)"
-            : "Wypakowywanie: \(entryPaths.count) elem."
+            ? L10n.format("op.title.extract_single", (entryPaths[0] as NSString).lastPathComponent)
+            : L10n.format("op.title.extract_multi", entryPaths.count)
         let jobID = UUID()
         let job = FileOperationJob(
             id: jobID,
@@ -608,7 +614,7 @@ actor FileOperationQueue {
         switch kind {
         case .packZip:
             guard let archiveURL = archiveMeta?.archiveURL else {
-                throw ArchiveError.invalidArchiveFormat("Brak ścieżki docelowej archiwum.")
+                throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.missing_dest"))
             }
             var targetURL = archiveURL
             if fm.fileExists(atPath: targetURL.path) {
@@ -627,7 +633,7 @@ actor FileOperationQueue {
         case .unpackArchive:
             guard let archiveURL = archiveMeta?.archiveURL,
                   let destDir = destinationDirectory?.standardizedFileURL else {
-                throw ArchiveError.invalidArchiveFormat("Brak ścieżki archiwum lub katalogu docelowego.")
+                throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.missing_paths"))
             }
             try await ArchiveService.extractArchive(archiveURL, to: destDir)
             await report(0, 0, 1, 1, archiveURL.lastPathComponent, 0)
@@ -636,7 +642,7 @@ actor FileOperationQueue {
             guard let archiveURL = archiveMeta?.archiveURL,
                   let entryPaths = archiveMeta?.entryPaths,
                   let destDir = destinationDirectory?.standardizedFileURL else {
-                throw ArchiveError.invalidArchiveFormat("Brak danych wpisów do wypakowania.")
+                throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.missing_entries"))
             }
             try await ArchiveService.extractEntries(
                 entryPaths,
@@ -666,7 +672,7 @@ actor FileOperationQueue {
 
         case .copy, .move:
             guard let destDir = destinationDirectory?.standardizedFileURL else {
-                throw FileMutationError.invalidName("Brak katalogu docelowego")
+                throw FileMutationError.invalidName(L10n.text("error.op.missing_destination"))
             }
             if kind == .move && sources.allSatisfy({ $0.deletingLastPathComponent().standardizedFileURL == destDir }) {
                 throw FileMutationError.sameDirectoryMove

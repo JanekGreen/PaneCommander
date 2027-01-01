@@ -26,11 +26,11 @@ enum PathValidationError: LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .empty:
-            return "Ścieżka nie może być pusta."
+            return L10n.text("error.path.empty")
         case .doesNotExist(let path):
-            return "Ścieżka nie istnieje: \(path)"
+            return L10n.format("error.path.not_found", path)
         case .notADirectory(let path):
-            return "Ścieżka nie jest katalogiem: \(path)"
+            return L10n.format("error.path.not_directory", path)
         }
     }
 }

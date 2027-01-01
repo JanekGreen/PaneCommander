@@ -12,7 +12,7 @@ struct NewItemSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(prompt.isFile ? "Nowy plik (⇧F7)" : "Nowy folder (F7)")
+                Text(prompt.isFile ? L10n.text("sheet.new_file.title") : L10n.text("sheet.new_folder.title"))
                     .font(.headline)
                 Text(BookmarkFormatting.shortPath(prompt.directoryURL.path))
                     .font(.system(size: 11, design: .monospaced))
@@ -22,7 +22,7 @@ struct NewItemSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                TextField(prompt.isFile ? "np. notatki.txt" : "np. NowyFolder", text: $name)
+                TextField(prompt.isFile ? L10n.text("sheet.new_file.placeholder") : L10n.text("sheet.new_folder.placeholder"), text: $name)
                     .textFieldStyle(.roundedBorder)
                     .focused($isNameFocused)
                     .onSubmit {
@@ -38,12 +38,12 @@ struct NewItemSheet: View {
 
             HStack {
                 Spacer()
-                Button("Anuluj", role: .cancel) {
+                Button(L10n.text("common.cancel"), role: .cancel) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Utwórz") {
+                Button(L10n.text("common.create")) {
                     submit()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -53,7 +53,7 @@ struct NewItemSheet: View {
         .padding(18)
         .frame(width: 380)
         .onAppear {
-            name = prompt.isFile ? "nowy_plik.txt" : "NowyFolder"
+            name = prompt.isFile ? L10n.text("sheet.new_file.default") : L10n.text("sheet.new_folder.default")
             DispatchQueue.main.async {
                 isNameFocused = true
             }
@@ -77,7 +77,7 @@ struct DeleteConfirmationSheet: View {
         if prompt.targets.count == 1 {
             return "„\(prompt.targets[0].name)”"
         }
-        return "\(prompt.targets.count) zaznaczonych elementów"
+        return L10n.format("sheet.delete.multi", prompt.targets.count)
     }
 
     var body: some View {
@@ -88,15 +88,15 @@ struct DeleteConfirmationSheet: View {
                     .foregroundStyle(prompt.permanentOnly ? Color.red : Color.orange)
 
                 Text(prompt.permanentOnly
-                     ? "Usunąć trwale \(summaryTitle)? (⇧F8)"
-                     : "Usuń \(summaryTitle) (F8)")
+                     ? L10n.format("sheet.delete.permanent.title", summaryTitle)
+                     : L10n.format("sheet.delete.trash.title", summaryTitle))
                     .font(.headline)
                     .lineLimit(2)
             }
 
             Text(prompt.permanentOnly
-                 ? "Te elementy zostaną natychmiast i trwale usunięte z dysku z pominięciem Kosza. Tej operacji nie można cofnąć."
-                 : "Domyślnie elementy zostaną przeniesione do systemowego Kosza macOS. Możesz też usunąć je na stałe (⇧F8).")
+                 ? L10n.text("sheet.delete.permanent.message")
+                 : L10n.text("sheet.delete.trash.message"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
 
@@ -110,7 +110,7 @@ struct DeleteConfirmationSheet: View {
                             .truncationMode(.middle)
                     }
                     if prompt.targets.count > 5 {
-                        Text("… i jeszcze \(prompt.targets.count - 5)")
+                        Text(L10n.format("sheet.delete.more_items", prompt.targets.count - 5))
                             .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                     }
@@ -126,29 +126,29 @@ struct DeleteConfirmationSheet: View {
             HStack(spacing: 8) {
                 Spacer()
                 if prompt.permanentOnly {
-                    Button("Anuluj", role: .cancel) {
+                    Button(L10n.text("common.cancel"), role: .cancel) {
                         onCancel()
                     }
                     .keyboardShortcut(.defaultAction)
 
-                    Button("Usuń na stałe", role: .destructive) {
+                    Button(L10n.text("sheet.delete.permanent.button"), role: .destructive) {
                         onDeletePermanently()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
                 } else {
-                    Button("Anuluj", role: .cancel) {
+                    Button(L10n.text("common.cancel"), role: .cancel) {
                         onCancel()
                     }
                     .keyboardShortcut(.cancelAction)
 
-                    Button("Usuń na stałe", role: .destructive) {
+                    Button(L10n.text("sheet.delete.permanent.button"), role: .destructive) {
                         onDeletePermanently()
                     }
                     .buttonStyle(.bordered)
                     .tint(.red)
 
-                    Button("Do Kosza") {
+                    Button(L10n.text("sheet.delete.trash.button")) {
                         onTrash()
                     }
                     .keyboardShortcut(.defaultAction)
@@ -172,11 +172,11 @@ struct ConflictResolutionSheet: View {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 20))
                     .foregroundStyle(.orange)
-                Text("Konflikt nazw w katalogu docelowym")
+                Text(L10n.text("sheet.conflict.title"))
                     .font(.headline)
             }
 
-            Text("W katalogu „\(prompt.destinationDirectory.lastPathComponent)” istnieją już elementy o tych samych nazwach (\(prompt.conflictingNames.count)):")
+            Text(L10n.format("sheet.conflict.message", prompt.destinationDirectory.lastPathComponent, prompt.conflictingNames.count))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
 
@@ -189,7 +189,7 @@ struct ConflictResolutionSheet: View {
                         .truncationMode(.middle)
                 }
                 if prompt.conflictingNames.count > 5 {
-                    Text("… i jeszcze \(prompt.conflictingNames.count - 5)")
+                    Text(L10n.format("sheet.delete.more_items", prompt.conflictingNames.count - 5))
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                 }
@@ -202,24 +202,24 @@ struct ConflictResolutionSheet: View {
             )
 
             HStack(spacing: 8) {
-                Button("Anuluj", role: .cancel) {
+                Button(L10n.text("common.cancel"), role: .cancel) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
-                Button("Pomiń") {
+                Button(L10n.text("sheet.conflict.skip")) {
                     onResolve(.skip)
                 }
                 .buttonStyle(.bordered)
 
-                Button("Zachowaj oba") {
+                Button(L10n.text("sheet.conflict.keep_both")) {
                     onResolve(.keepBoth)
                 }
                 .buttonStyle(.bordered)
 
-                Button("Nadpisz") {
+                Button(L10n.text("sheet.conflict.overwrite")) {
                     onResolve(.overwrite)
                 }
                 .keyboardShortcut(.defaultAction)

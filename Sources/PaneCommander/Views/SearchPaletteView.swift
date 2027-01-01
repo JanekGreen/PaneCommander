@@ -33,7 +33,7 @@ struct SearchPaletteView: View {
 
                     SearchPaletteField(
                         text: $query,
-                        placeholder: "Szukaj w \(BookmarkFormatting.shortPath(rootURL.path))...",
+                        placeholder: L10n.format("search.placeholder", BookmarkFormatting.shortPath(rootURL.path)),
                         focusToken: focusToken,
                         onMoveUp: {
                             guard !items.isEmpty else { return }
@@ -106,7 +106,7 @@ struct SearchPaletteView: View {
                             .controlSize(.mini)
                     }
 
-                    Text("Zakres: \(rootTab.displayTitle)")
+                    Text(L10n.format("search.scope", rootTab.displayTitle))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -122,23 +122,23 @@ struct SearchPaletteView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 22))
                         .foregroundStyle(.tertiary)
-                    Text("Wpisz nazwę pliku lub wzorzec (np. *.swift)")
+                    Text(L10n.text("search.empty.title"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     Text(appState.searchMode == .spotlight
-                         ? "Używa indeksu Spotlight dla błyskawicznych wyników"
-                         : "Rekurencyjnie skanuje dysk, w tym pliki i katalogi ukryte")
+                         ? L10n.text("search.empty.spotlight")
+                         : L10n.text("search.empty.disk_scan"))
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if items.isEmpty && !snapshot.isSearching {
                 VStack(spacing: 6) {
-                    Text("Brak wyników dla „\(query)”")
+                    Text(L10n.format("search.no_results", query))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     if appState.searchMode == .spotlight {
-                        Button("Spróbuj skanowania dysku (+ukryte)") {
+                        Button(L10n.text("search.try_disk_scan")) {
                             appState.searchMode = .diskScan
                             runSearchImmediately()
                         }
@@ -174,19 +174,19 @@ struct SearchPaletteView: View {
             HStack {
                 if !items.isEmpty {
                     Text(snapshot.reachedLimit
-                         ? "Pokazano pierwsze \(items.count) wyników (limit)"
-                         : "Wyniki: \(items.count)")
+                         ? L10n.format("search.footer.limit", items.count)
+                         : L10n.format("search.footer.count", items.count))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(snapshot.isSearching ? "Szukanie..." : "Gotowe")
+                    Text(snapshot.isSearching ? L10n.text("search.footer.searching") : L10n.text("search.footer.ready"))
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                 }
 
                 Spacer()
 
-                Text("↑↓ nawigacja · Enter przejdź do pliku · Esc zamknij")
+                Text(L10n.text("search.footer.hints"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
@@ -264,7 +264,7 @@ struct SearchPaletteView: View {
             modifiedAt: nil,
             isDirectory: item.isDirectory,
             isHidden: item.isHidden,
-            isArchive: !item.isDirectory && item.url.pathExtension.lowercased() == "zip",
+            isArchive: !item.isDirectory && ArchiveFormat.detect(for: item.url) != nil,
             isParentLink: false,
             isSymlink: false,
             contentType: nil

@@ -196,7 +196,7 @@ struct PaneView: View {
                 .frame(height: 1.5)
 
             HStack(spacing: 8) {
-                Text("Filtr:")
+                Text(L10n.text("pane.filter.label"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.accentColor)
 
@@ -209,7 +209,7 @@ struct PaneView: View {
                 Spacer(minLength: 8)
 
                 if tab.totalItemCount == 0 {
-                    Text("Brak dopasowań")
+                    Text(L10n.text("pane.filter.no_matches"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 } else {
@@ -235,7 +235,7 @@ struct PaneView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("Wyczyść filtr (Esc)")
+                .help(L10n.text("pane.filter.clear.help"))
             }
             .padding(.horizontal, 10)
             .frame(height: 28)
@@ -246,7 +246,11 @@ struct PaneView: View {
     private var statusBar: some View {
         HStack(spacing: 8) {
             if tab.markedCount > 0 {
-                Text("Zazn.: \(tab.markedCount) (\(FileFormatters.formatSize(tab.markedTotalBytes, isDirectory: false, isParentLink: false)))")
+                Text(L10n.format(
+                    "pane.status.selected",
+                    tab.markedCount,
+                    FileFormatters.formatSize(tab.markedTotalBytes, isDirectory: false, isParentLink: false)
+                ))
                     .fontWeight(.semibold)
                     .foregroundStyle(.orange)
                 Text("·")
@@ -254,16 +258,16 @@ struct PaneView: View {
             }
 
             if tab.quickFilter.isEmpty {
-                Text("\(tab.totalItemCount) elem.")
+                Text(L10n.format("pane.status.items", tab.totalItemCount))
                     .foregroundStyle(.secondary)
             } else {
-                Text("\(tab.totalItemCount) / \(tab.unfilteredItemCount) elem.")
+                Text(L10n.format("pane.status.items_filtered", tab.totalItemCount, tab.unfilteredItemCount))
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            Text("Wolne: \(FileFormatters.formatAvailableSpace(tab.volumeAvailableBytes))")
+            Text(L10n.format("pane.status.free", FileFormatters.formatAvailableSpace(tab.volumeAvailableBytes)))
                 .foregroundStyle(.secondary)
         }
         .font(.system(size: 11, design: .monospaced))

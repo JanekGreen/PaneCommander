@@ -25,20 +25,22 @@ enum ArchiveError: LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .unreadableArchive(let path):
-            return "Nie można odczytać archiwum: \(path)"
+            return L10n.format("error.archive.unreadable", path)
         case .invalidArchiveFormat(let reason):
-            return "Nieprawidłowy format archiwum: \(reason)"
+            return L10n.format("error.archive.invalid_format", reason)
         case .processFailed(let tool, let message):
             let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            return detail.isEmpty ? "Błąd narzędzia \(tool)." : "Błąd \(tool): \(detail)"
+            return detail.isEmpty
+                ? L10n.format("error.archive.process_failed_empty", tool)
+                : L10n.format("error.archive.process_failed", tool, detail)
         case .invalidArchiveEntryPath(let path):
-            return "Niebezpieczna ścieżka wewnątrz archiwum: \(path)"
+            return L10n.format("error.archive.unsafe_path", path)
         case .emptySelection:
-            return "Brak wybranych elementów do spakowania."
+            return L10n.text("error.archive.empty_selection")
         case .notASupportedArchive(let name):
-            return "Plik „\(name)” nie jest obsługiwanym archiwum (.zip, .rar)."
+            return L10n.format("error.archive.unsupported", name)
         case .passwordProtectedArchive(let name):
-            return "Archiwum „\(name)” jest zabezpieczone hasłem (obecnie nieobsługiwane)."
+            return L10n.format("error.archive.password_protected", name)
         }
     }
 }
@@ -199,7 +201,7 @@ enum ArchiveService {
             if isPasswordErrorMessage(fallbackText) {
                 throw ArchiveError.passwordProtectedArchive(archiveURL.lastPathComponent)
             }
-            throw ArchiveError.invalidArchiveFormat("Nie udało się odczytać listy plików RAR (lsar).")
+            throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.lsar_parse"))
         }
 
         var records: [RarEntryRecord] = []
@@ -322,7 +324,7 @@ enum ArchiveService {
 
         let fileSize = try handle.seekToEnd()
         guard fileSize >= 22 else {
-            throw ArchiveError.invalidArchiveFormat("Plik jest za mały.")
+            throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.too_small"))
         }
 
         let tailLength = min(fileSize, maxEOCDSearchBytes)
@@ -348,7 +350,7 @@ enum ArchiveService {
         }
 
         guard let eocdIndex else {
-            throw ArchiveError.invalidArchiveFormat("Nie znaleziono nagłówka EOCD.")
+            throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.no_eocd"))
         }
 
         var totalEntries = UInt64(readUInt16LE(tailData, at: eocdIndex + 10))
@@ -382,7 +384,7 @@ enum ArchiveService {
         }
 
         guard cdOffset <= fileSize, cdSize <= fileSize - cdOffset else {
-            throw ArchiveError.invalidArchiveFormat("Uszkodzony offset Central Directory.")
+            throw ArchiveError.invalidArchiveFormat(L10n.text("error.archive.corrupt_cd"))
         }
 
         try handle.seek(toOffset: cdOffset)
@@ -870,7 +872,7 @@ enum ArchiveService {
                     let messageData = output.stderr.isEmpty ? output.stdout : output.stderr
                     let errText = decodeUTF8OrLatin1(messageData)
                     let fallback = errText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? "Kod wyjścia \(code)"
+                        ? L10n.format("error.exit_code", Int(code))
                         : errText
                     throw ArchiveError.processFailed(tool: toolName, message: fallback)
                 }

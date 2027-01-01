@@ -33,7 +33,7 @@ struct TabBarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Nowa karta (⌘T)")
+            .help(L10n.text("tab.new.help"))
         }
         .padding(.horizontal, 6)
         .frame(height: 28)
@@ -64,7 +64,7 @@ struct TabBarView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Zamknij kartę (⌘W)")
+                .help(L10n.text("tab.close.help"))
             }
         }
         .padding(.leading, 9)

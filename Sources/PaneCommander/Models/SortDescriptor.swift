@@ -9,11 +9,11 @@ enum SortColumn: String, CaseIterable, Sendable, Codable, Equatable, Hashable {
 
     var title: String {
         switch self {
-        case .name: return "Nazwa"
-        case .ext: return "Roz."
-        case .size: return "Rozmiar"
-        case .created: return "Utworzono"
-        case .modified: return "Zmodyfikowano"
+        case .name: return L10n.text("column.name")
+        case .ext: return L10n.text("column.ext")
+        case .size: return L10n.text("column.size")
+        case .created: return L10n.text("column.created")
+        case .modified: return L10n.text("column.modified")
         }
     }
 
