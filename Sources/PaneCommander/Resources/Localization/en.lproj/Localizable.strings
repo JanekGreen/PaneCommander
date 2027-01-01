@@ -84,6 +84,8 @@
 "bookmarks.tab.organize" = "Organize";
 "bookmarks.search.placeholder" = "Filter favorite folders...";
 "bookmarks.section.favorites" = "Favorite folders (%d)";
+"bookmarks.section.volumes" = "Drives & volumes (%d)";
+"bookmarks.volume.eject.help" = "Eject “%@”";
 "bookmarks.empty.filtered" = "No matching favorites";
 "bookmarks.section.recent" = "Recently visited";
 "bookmarks.hint.open" = "open / switch";
@@ -207,6 +209,8 @@
 /* Toasts */
 "toast.error" = "Error: %@";
 "toast.bookmark_added" = "Added to bookmarks: %@";
+"toast.volume_ejected" = "Ejected drive: %@";
+"toast.volume_eject_failed" = "Cannot eject “%@”: %@";
 "toast.select_for_operation" = "Select a file or folder first.";
 "toast.dest_inside_archive" = "Destination pane is inside an archive (read-only).";
 "toast.archive_read_only" = "%@ archive is opened in read-only mode.";

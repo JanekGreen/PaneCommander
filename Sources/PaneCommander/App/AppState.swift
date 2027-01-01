@@ -714,9 +714,11 @@ final class AppState {
     var activePane: PaneSide = .left
     var showHidden: Bool = false
 
-    // Bookmarks & Recent Folders (Phase 3)
+    // Bookmarks, Volumes & Recent Folders (Phase 3 + External Volumes)
     var bookmarks: [Bookmark]
     var recentFolders: [RecentFolder]
+    var mountedVolumes: [MountedVolume] = []
+    var ejectingVolumePaths: Set<String> = []
     var isBookmarksPopoverPresented: Bool = false
     var bookmarksPopoverTab: BookmarksPopoverTab = .search
     var bookmarksFeedbackMessage: String?
@@ -748,6 +750,8 @@ final class AppState {
     @ObservationIgnored
     private let bookmarksStore: any BookmarksPersisting
     @ObservationIgnored
+    private let volumesService: any VolumesProviding
+    @ObservationIgnored
     private let terminalLauncher: any TerminalLaunching
     @ObservationIgnored
     private let autoLoadTabs: Bool
@@ -757,6 +761,8 @@ final class AppState {
     private var lastFinishedJobIDs: Set<UUID> = []
     @ObservationIgnored
     private var toastTask: Task<Void, Never>?
+    @ObservationIgnored
+    nonisolated(unsafe) private var volumeObservers: [NSObjectProtocol] = []
 
     var visibleOperationJobs: [FileOperationJob] {
         operationJobs.filter(\.visibleInUI)
@@ -783,6 +789,7 @@ final class AppState {
         fileSystem: any FileSystemProviding = FileSystemService(),
         watcherFactory: @escaping @MainActor () -> (any DirectoryWatching)? = { DirectoryWatcher() },
         bookmarksStore: any BookmarksPersisting = BookmarksStore(),
+        volumesService: any VolumesProviding = VolumesService(),
         operationQueue: FileOperationQueue = FileOperationQueue(),
         terminalLauncher: any TerminalLaunching = TerminalLauncher(),
         autoLoad: Bool = true
@@ -790,6 +797,7 @@ final class AppState {
         self.fileSystem = fileSystem
         self.watcherFactory = watcherFactory
         self.bookmarksStore = bookmarksStore
+        self.volumesService = volumesService
         self.operationQueue = operationQueue
         self.terminalLauncher = terminalLauncher
         self.autoLoadTabs = autoLoad
@@ -836,6 +844,9 @@ final class AppState {
             rightTab.navigate(to: defaultRight)
         }
 
+        self.mountedVolumes = volumesService.mountedVolumes()
+        registerVolumeObservers()
+
         queueObserverTask = Task { [weak self] in
             guard let queue = self?.operationQueue else { return }
             let stream = await queue.updates()
@@ -844,6 +855,33 @@ final class AppState {
                 self.handleOperationJobsUpdate(jobs)
             }
         }
+    }
+
+    deinit {
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in volumeObservers {
+            center.removeObserver(observer)
+        }
+    }
+
+    private func registerVolumeObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.didMountNotification,
+            NSWorkspace.didUnmountNotification,
+            NSWorkspace.didRenameVolumeNotification
+        ]
+        volumeObservers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.refreshMountedVolumes()
+                }
+            }
+        }
+    }
+
+    func refreshMountedVolumes() {
+        mountedVolumes = volumesService.mountedVolumes()
     }
 
     private func handleOperationJobsUpdate(_ jobs: [FileOperationJob]) {
@@ -971,6 +1009,7 @@ final class AppState {
             isQueuePopoverPresented = false
             bookmarksFeedbackMessage = nil
             bookmarksPopoverTab = .search
+            refreshMountedVolumes()
             isBookmarksPopoverPresented = true
         }
     }
@@ -1046,8 +1085,30 @@ final class AppState {
             )
         }
 
+        let volumePaths = Set(mountedVolumes.map(\.id))
+
+        let volumes: [BookmarkDisplayItem] = mountedVolumes.compactMap { volume in
+            let path = volume.url.standardizedFileURL.path
+            let short = BookmarkFormatting.shortPath(path)
+            guard matches(volume.name, path, short) else { return nil }
+            let (openIdx, badge) = badgeInfo(for: path)
+            return BookmarkDisplayItem(
+                id: "vol::\(path)",
+                kind: .volume,
+                label: volume.name,
+                path: path,
+                shortPath: short,
+                lastVisitedAt: nil,
+                openTabIndex: openIdx,
+                badge: badge,
+                isEjectable: volume.canEject,
+                availableBytes: volume.availableBytes,
+                isNetworkVolume: volume.isNetwork
+            )
+        }
+
         let recents: [BookmarkDisplayItem] = recentFolders.compactMap { recent in
-            guard !bookmarkPaths.contains(recent.path) else { return nil }
+            guard !bookmarkPaths.contains(recent.path), !volumePaths.contains(recent.path) else { return nil }
             let short = BookmarkFormatting.shortPath(recent.path)
             guard matches(recent.label, recent.path, short) else { return nil }
             let (openIdx, badge) = badgeInfo(for: recent.path)
@@ -1063,7 +1124,52 @@ final class AppState {
             )
         }
 
-        return FilteredBookmarkItems(favorites: favorites, recents: recents)
+        return FilteredBookmarkItems(favorites: favorites, volumes: volumes, recents: recents)
+    }
+
+    func requestEjectVolume(path: String, name: String) {
+        Task { @MainActor in
+            await ejectVolume(at: path, name: name)
+        }
+    }
+
+    func ejectVolume(at rawPath: String, name: String) async {
+        let volumeURL = URL(fileURLWithPath: rawPath, isDirectory: true).standardizedFileURL
+        let volPath = volumeURL.path
+        guard !ejectingVolumePaths.contains(volPath) else { return }
+        ejectingVolumePaths.insert(volPath)
+        defer { ejectingVolumePaths.remove(volPath) }
+
+        // Release any DirectoryWatcher file descriptors and tabs pointing inside this volume.
+        let homeURL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        func isInsideVolume(_ url: URL) -> Bool {
+            let path = url.standardizedFileURL.path
+            return path == volPath || path.hasPrefix(volPath + "/")
+        }
+        for tab in leftPane.tabs + rightPane.tabs {
+            let insideDisk = isInsideVolume(tab.currentURL)
+            let insideArchive = tab.archiveLocation.map { isInsideVolume($0.archiveURL) } ?? false
+            if insideDisk || insideArchive {
+                tab.stopWatching()
+                if autoLoadTabs {
+                    tab.navigate(to: homeURL)
+                } else {
+                    tab.archiveLocation = nil
+                    tab.currentURL = homeURL
+                }
+            }
+        }
+
+        do {
+            try await volumesService.eject(volumeURL: volumeURL)
+            refreshMountedVolumes()
+            bookmarksFeedbackMessage = nil
+            showToast(L10n.format("toast.volume_ejected", name))
+        } catch {
+            let message = L10n.format("toast.volume_eject_failed", name, error.localizedDescription)
+            bookmarksFeedbackMessage = message
+            showToast(message)
+        }
     }
 
     @discardableResult

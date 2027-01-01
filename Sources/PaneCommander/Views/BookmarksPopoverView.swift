@@ -163,6 +163,24 @@ struct BookmarksPopoverView: View {
                             }
                         }
 
+                        if !items.volumes.isEmpty {
+                            Divider()
+                                .padding(.top, 6)
+
+                            Text(L10n.format("bookmarks.section.volumes", items.volumes.count))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 6)
+                                .padding(.bottom, 4)
+
+                            let volumeBaseIndex = items.favorites.count
+                            ForEach(Array(items.volumes.enumerated()), id: \.element.id) { offset, item in
+                                let flatIdx = volumeBaseIndex + offset
+                                bookmarkRow(item: item, flatIndex: flatIdx, isSelected: flatIdx == clampedCursor)
+                            }
+                        }
+
                         if !items.recents.isEmpty {
                             Divider()
                                 .padding(.top, 6)
@@ -188,7 +206,7 @@ struct BookmarksPopoverView: View {
                             .buttonStyle(.plain)
 
                             if recentExpanded {
-                                let baseIndex = items.favorites.count
+                                let baseIndex = items.favorites.count + items.volumes.count
                                 ForEach(Array(items.recents.enumerated()), id: \.element.id) { offset, item in
                                     let flatIdx = baseIndex + offset
                                     bookmarkRow(item: item, flatIndex: flatIdx, isSelected: flatIdx == clampedCursor)
@@ -237,65 +255,94 @@ struct BookmarksPopoverView: View {
 
     private func bookmarkRow(item: BookmarkDisplayItem, flatIndex: Int, isSelected: Bool) -> some View {
         let isOpen = item.badge != nil
-        return Button {
-            let forceNewTab = NSEvent.modifierFlags.contains(.command)
-            appState.openBookmarkPath(item.path, forceNewTab: forceNewTab)
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isOpen ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.12))
-                        .frame(width: 28, height: 28)
-                    Image(systemName: "folder.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(item.kind == .bookmark ? Color.cyan : Color.secondary)
-                }
+        let isEjecting = item.kind == .volume && appState.ejectingVolumePaths.contains(item.path)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(item.label)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-
-                        if let badge = item.badge {
-                            Text(badge.title)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(Color.accentColor)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.accentColor.opacity(0.14))
-                                )
-                        }
+        return HStack(spacing: 4) {
+            Button {
+                let forceNewTab = NSEvent.modifierFlags.contains(.command)
+                appState.openBookmarkPath(item.path, forceNewTab: forceNewTab)
+            } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(isOpen ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.12))
+                            .frame(width: 28, height: 28)
+                        Image(systemName: rowIconName(for: item))
+                            .font(.system(size: 13))
+                            .foregroundStyle(rowIconColor(for: item, isOpen: isOpen))
                     }
 
-                    Text(subtitle(for: item))
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(item.label)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+
+                            if let badge = item.badge {
+                                Text(badge.title)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        Capsule()
+                                            .fill(Color.accentColor.opacity(0.14))
+                                    )
+                            }
+                        }
+
+                        Text(subtitle(for: item))
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if isOpen && item.kind != .volume {
+                        Text("↵")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.accentColor.opacity(0.85))
+                    }
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-                Spacer(minLength: 4)
-
-                if isOpen {
-                    Text("↵")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.accentColor.opacity(0.85))
+            if item.kind == .volume && item.isEjectable {
+                if isEjecting {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .frame(width: 22, height: 22)
+                } else {
+                    Button {
+                        appState.requestEjectVolume(path: item.path, name: item.label)
+                    } label: {
+                        Image(systemName: "eject.fill")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(Color.secondary.opacity(0.12))
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.format("bookmarks.volume.eject.help", item.label))
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isSelected ? Color.primary.opacity(0.08) : Color.clear)
-                    .padding(.horizontal, 4)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isSelected ? Color.primary.opacity(0.08) : Color.clear)
+                .padding(.horizontal, 4)
+        )
         .id(item.id)
         .onHover { hovering in
             if hovering {
@@ -304,7 +351,30 @@ struct BookmarksPopoverView: View {
         }
     }
 
+    private func rowIconName(for item: BookmarkDisplayItem) -> String {
+        if item.kind == .volume {
+            return item.isNetworkVolume
+                ? "externaldrive.connected.to.line.below.fill"
+                : "externaldrive.fill"
+        }
+        return "folder.fill"
+    }
+
+    private func rowIconColor(for item: BookmarkDisplayItem, isOpen: Bool) -> Color {
+        switch item.kind {
+        case .bookmark:
+            return .cyan
+        case .volume:
+            return isOpen ? .accentColor : .green
+        case .recent:
+            return .secondary
+        }
+    }
+
     private func subtitle(for item: BookmarkDisplayItem) -> String {
+        if item.kind == .volume, let avail = item.availableBytes {
+            return "\(item.shortPath) · \(L10n.format("pane.status.free", FileFormatters.formatAvailableSpace(avail)))"
+        }
         if let lastVisitedAt = item.lastVisitedAt {
             return "\(item.shortPath) · \(BookmarkFormatting.relativeTime(from: lastVisitedAt))"
         }

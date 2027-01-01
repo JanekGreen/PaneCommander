@@ -15,7 +15,7 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
 * **Two independent panes (50% / 50%)** — virtualized `NSTableView` (120 Hz) with 5 sortable columns (`Nazwa` / Name, `Roz.` / Ext, `Rozmiar` / Size, `Utworzono` / Created, `Zmodyfikowano` / Modified), folders and `..` pinned at the top, and live filesystem watching (`DispatchSource` `O_EVTONLY`).
 * **Home directory on launch** — both panes open in `~` by default.
 * **Tabs, Breadcrumbs & Quick Filter** — multiple tabs per pane, clickable path segments with inline path editing (`⌘L`, supporting `~` and validation), and instant Quick Filter activated by typing directly in the list.
-* **Bookmarks (`⌘D`) without a sidebar** — popover with `Szukaj` (Search) and `Organizuj` (Organize) tabs, open-tab deduplication badges (`Aktywna karta` / `Karta #N`), collapsible `Ostatnio odwiedzane` (Recent folders), and JSON persistence in `~/Library/Application Support/PaneCommander/bookmarks.json`.
+* **Bookmarks (`⌘D`) without a sidebar** — popover with `Szukaj` (Search) and `Organizuj` (Organize) tabs, open-tab deduplication badges (`Aktywna karta` / `Karta #N`), a dynamic **Drives & volumes** section with inline **Eject ⏏** buttons for external/removable drives, collapsible `Ostatnio odwiedzane` (Recent folders), and JSON persistence in `~/Library/Application Support/PaneCommander/bookmarks.json`.
 * **Asynchronous Background Operation Queue (`FileOperationQueue`)**:
   * Copy (`F5`), move (`F6`), inline rename (`⇧F6`), new folder/file (`F7` / `⇧F7`), Trash (`F8`), and permanent delete (`⇧F8`).
   * APFS fast path (`COPYFILE_CLONE` / atomic `moveItem`) and 4 MB streaming copy with live byte progress, speed (MB/s), and mid-flight cancellation cleanup.
@@ -208,7 +208,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
 * **Dwa niezależne panele (50% / 50%)** — wirtualizowana tabela `NSTableView` (120 Hz) z 5 sortowalnymi kolumnami (`Nazwa`, `Roz.`, `Rozmiar`, `Utworzono`, `Zmodyfikowano`), katalogami i wpisem `..` przypiętymi na górze oraz automatycznym odświeżaniem zmian na dysku (`DispatchSource` `O_EVTONLY`).
 * **Katalog domowy na start** — oba panele domyślnie otwierają się w `~`.
 * **Zakładki, Breadcrumbs i Szybki filtr** — wiele kart w każdym panelu, klikalne segmenty ścieżki z trybem edycji (`⌘L`, obsługa `~` i walidacji) oraz automatyczny Quick Filter uruchamiany bezpośrednim pisaniem na liście.
-* **Ulubione (`⌘D`) bez sidebara** — popover z zakładkami `Szukaj` i `Organizuj`, deduplikacją otwartych kart (`Aktywna karta` / `Karta #N`), zwijaną sekcją `Ostatnio odwiedzane` oraz zapisem w `~/Library/Application Support/PaneCommander/bookmarks.json`.
+* **Ulubione (`⌘D`) bez sidebara** — popover z zakładkami `Szukaj` i `Organizuj`, deduplikacją otwartych kart (`Aktywna karta` / `Karta #N`), dynamiczną sekcją **Dyski i wolumeny** z przyciskiem **Wysuń ⏏** dla podłączonych nośników zewnętrznych, zwijaną sekcją `Ostatnio odwiedzane` oraz zapisem w `~/Library/Application Support/PaneCommander/bookmarks.json`.
 * **Asynchroniczna kolejka operacji w tle (`FileOperationQueue`)**:
   * Kopiowanie (`F5`), przenoszenie (`F6`), zmiana nazwy w miejscu (`⇧F6`), nowy folder/plik (`F7` / `⇧F7`), Kosz (`F8`) i trwałe usuwanie (`⇧F8`).
   * Szybka ścieżka APFS (`COPYFILE_CLONE` / atomowe `moveItem`) oraz strumieniowe kopiowanie blokami 4 MB z realnym postępem, prędkością (MB/s) i anulowaniem w locie.

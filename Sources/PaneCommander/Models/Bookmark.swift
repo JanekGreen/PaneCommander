@@ -59,6 +59,7 @@ enum BookmarkTabBadge: Equatable, Sendable {
 
 enum BookmarkRowKind: String, Equatable, Sendable {
     case bookmark
+    case volume
     case recent
 }
 
@@ -71,14 +72,18 @@ struct BookmarkDisplayItem: Identifiable, Equatable, Sendable {
     let lastVisitedAt: Date?
     let openTabIndex: Int?
     let badge: BookmarkTabBadge?
+    var isEjectable: Bool = false
+    var availableBytes: Int64? = nil
+    var isNetworkVolume: Bool = false
 }
 
 struct FilteredBookmarkItems: Equatable, Sendable {
     let favorites: [BookmarkDisplayItem]
+    let volumes: [BookmarkDisplayItem]
     let recents: [BookmarkDisplayItem]
 
     func selectable(includeRecents: Bool) -> [BookmarkDisplayItem] {
-        includeRecents ? favorites + recents : favorites
+        includeRecents ? favorites + volumes + recents : favorites + volumes
     }
 }
 

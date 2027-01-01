@@ -73,6 +73,7 @@ struct Phase3BookmarksTests {
             rightInitialURL: dirC,
             watcherFactory: { nil },
             bookmarksStore: store,
+            volumesService: StubVolumesService(),
             autoLoad: false
         )
         // Open Beta in tab #2 of left pane, keep Alpha active on tab #1
@@ -121,6 +122,7 @@ struct Phase3BookmarksTests {
             rightInitialURL: dirA,
             watcherFactory: { nil },
             bookmarksStore: NullBookmarksStore(),
+            volumesService: StubVolumesService(),
             autoLoad: false
         )
         appState.addTab(in: .left, initialURL: dirB)
@@ -181,6 +183,7 @@ struct Phase3BookmarksTests {
             rightInitialURL: dir2,
             watcherFactory: { nil },
             bookmarksStore: store,
+            volumesService: StubVolumesService(),
             autoLoad: false
         )
         appState.bookmarks = []
@@ -235,6 +238,7 @@ struct Phase3BookmarksTests {
             rightInitialURL: missingDir,
             watcherFactory: { nil },
             bookmarksStore: store,
+            volumesService: StubVolumesService(),
             autoLoad: false
         )
         appState.bookmarks = []
@@ -267,5 +271,144 @@ struct Phase3BookmarksTests {
         #expect(appState.bookmarkCurrentDirectory() == false)
         #expect(appState.bookmarks.count == 1)
         #expect(appState.toastMessage == L10n.text("bookmarks.feedback.inside_archive"))
+    }
+
+    // MARK: - Dynamic Mounted Volumes & Eject
+
+    @MainActor
+    @Test("Mounted volumes appear dynamically, filter, show tab badges, deduplicate recents, and evacuate tabs on eject")
+    func mountedVolumesAndSafeEject() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let usbURL = root.appendingPathComponent("USBDrive", isDirectory: true)
+        let subOnUSB = usbURL.appendingPathComponent("Photos", isDirectory: true)
+        let normalDir = root.appendingPathComponent("LocalFolder", isDirectory: true)
+        try FileManager.default.createDirectory(at: subOnUSB, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: normalDir, withIntermediateDirectories: true)
+
+        let usbVolume = MountedVolume(
+            name: "MyUSB",
+            url: usbURL,
+            availableBytes: 8 * 1024 * 1024 * 1024,
+            isRemovable: true,
+            isEjectable: true,
+            isInternal: false,
+            isLocal: true
+        )
+        let stubVolumes = StubVolumesService(initialVolumes: [usbVolume])
+
+        let appState = AppState(
+            leftInitialURL: subOnUSB,
+            rightInitialURL: usbURL,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            volumesService: stubVolumes,
+            autoLoad: false
+        )
+        appState.bookmarks = [Bookmark(label: "Local", path: normalDir.path)]
+        appState.recordRecentFolder(usbURL)
+        appState.recordRecentFolder(normalDir)
+
+        // Volume appears in filtered results, deduplicates recents, and shows tab badge
+        appState.setActivePane(.right)
+        let all = appState.filteredBookmarkItems(query: "")
+        #expect(all.volumes.count == 1)
+        #expect(all.volumes[0].label == "MyUSB")
+        #expect(all.volumes[0].kind == .volume)
+        #expect(all.volumes[0].isEjectable == true)
+        #expect(all.volumes[0].badge == .activeTab)
+        #expect(all.recents.isEmpty)
+        #expect(all.selectable(includeRecents: true).map(\.kind) == [.bookmark, .volume])
+
+        // Filtering narrows volumes
+        let filteredOut = appState.filteredBookmarkItems(query: "local")
+        #expect(filteredOut.volumes.isEmpty)
+        #expect(filteredOut.favorites.count == 1)
+
+        // Also place an archive inside USB volume in left pane
+        appState.leftPane.activeTab.archiveLocation = ArchiveLocation(
+            archiveURL: subOnUSB.appendingPathComponent("pics.zip"),
+            innerPath: "album"
+        )
+
+        // Eject evacuates both tabs inside volume to home, calls eject, refreshes list, and shows toast
+        let homeURL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        await appState.ejectVolume(at: usbURL.path, name: "MyUSB")
+        #expect(stubVolumes.ejectedURLs == [usbURL.standardizedFileURL])
+        #expect(appState.leftPane.activeTab.currentURL == homeURL)
+        #expect(appState.leftPane.activeTab.archiveLocation == nil)
+        #expect(appState.rightPane.activeTab.currentURL == homeURL)
+        #expect(appState.mountedVolumes.isEmpty)
+        #expect(appState.filteredBookmarkItems(query: "").volumes.isEmpty)
+        #expect(appState.toastMessage == L10n.format("toast.volume_ejected", "MyUSB"))
+    }
+
+    @MainActor
+    @Test("Eject failure surfaces localized error in feedback and toast")
+    func ejectVolumeFailureSurfacesError() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let usbURL = root.appendingPathComponent("BusyUSB", isDirectory: true)
+        try FileManager.default.createDirectory(at: usbURL, withIntermediateDirectories: true)
+
+        enum FakeError: LocalizedError {
+            case busy
+            var errorDescription: String? { "Volume is busy" }
+        }
+
+        let usbVolume = MountedVolume(
+            name: "BusyUSB",
+            url: usbURL,
+            availableBytes: nil,
+            isRemovable: true,
+            isEjectable: true,
+            isInternal: false,
+            isLocal: true
+        )
+        let stubVolumes = StubVolumesService(initialVolumes: [usbVolume], ejectError: FakeError.busy)
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            volumesService: stubVolumes,
+            autoLoad: false
+        )
+
+        await appState.ejectVolume(at: usbURL.path, name: "BusyUSB")
+        let expected = L10n.format("toast.volume_eject_failed", "BusyUSB", "Volume is busy")
+        #expect(appState.bookmarksFeedbackMessage == expected)
+        #expect(appState.toastMessage == expected)
+        #expect(appState.ejectingVolumePaths.isEmpty)
+        #expect(appState.mountedVolumes.count == 1)
+    }
+}
+
+private final class StubVolumesService: VolumesProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var volumes: [MountedVolume]
+    private var ejectError: (any Error)?
+    private(set) var ejectedURLs: [URL] = []
+
+    init(initialVolumes: [MountedVolume] = [], ejectError: (any Error)? = nil) {
+        self.volumes = initialVolumes
+        self.ejectError = ejectError
+    }
+
+    func mountedVolumes() -> [MountedVolume] {
+        lock.withLock { volumes }
+    }
+
+    func eject(volumeURL: URL) async throws {
+        try lock.withLock {
+            if let ejectError {
+                throw ejectError
+            }
+            let standardized = volumeURL.standardizedFileURL
+            ejectedURLs.append(standardized)
+            volumes.removeAll { $0.url.standardizedFileURL == standardized }
+        }
     }
 }

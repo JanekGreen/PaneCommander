@@ -71,6 +71,7 @@ Wzorowana na wyszukiwarce kart (popover z dwiema zakładkami):
     * Jeśli wybrany folder jest **już otwarty** w którejkolwiek zakładce **aktywnego panelu** → przełączamy na istniejącą zakładkę.
     * Jeśli nie jest otwarty → otwieramy go w **bieżącej zakładce** aktywnego panelu.
     * `⌘Enter` — wymusza otwarcie w nowej zakładce.
+  * Dynamiczna sekcja **`Dyski i wolumeny`** (widoczna wyłącznie wtedy, gdy podłączone są dyski zewnętrzne/wymienne/sieciowe) z przyciskiem **Wysuń ⏏**, który przed odmontowaniem zwalnia watchery i przenosi otwarte na nośniku karty do `~`.
   * Zwijana sekcja **`Ostatnio odwiedzane`** na dole popovera.
 * **Zakładka `Organizuj`:**
   * Dodawanie bieżącego katalogu do ulubionych (także bezpośrednio skrótem **`⌘⇧D`**, jeżeli nie jest jeszcze na liście).
