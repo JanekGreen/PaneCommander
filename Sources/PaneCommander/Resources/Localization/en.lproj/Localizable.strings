@@ -20,6 +20,8 @@
 "menu.nav.close_tab" = "Close Tab";
 "menu.nav.next_tab" = "Next Tab";
 "menu.nav.prev_tab" = "Previous Tab";
+"menu.nav.select_all" = "Select All (⌘A)";
+"menu.nav.deselect_all" = "Deselect All";
 
 "menu.operations" = "Operations";
 "menu.ops.quicklook" = "QuickLook Preview (F3)";

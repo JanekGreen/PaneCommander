@@ -134,6 +134,57 @@ struct FileSystemAndStateTests {
     }
 
     @MainActor
+    @Test("selectAllInActivePane (⌘A) respects parent link, hidden files, and quick filter; deselectAll clears all")
+    func selectAllAndDeselectAllBehavior() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try Data(repeating: 1, count: 12).write(to: root.appendingPathComponent("alpha.txt"))
+        try Data(repeating: 2, count: 20).write(to: root.appendingPathComponent("beta.md"))
+        try Data(repeating: 3, count: 5).write(to: root.appendingPathComponent(".secret"))
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+        await tab.loadNow()
+
+        // Hidden file is hidden by default -> only alpha.txt and beta.md are marked, ".." is skipped
+        appState.selectAllInActivePane()
+        #expect(tab.markedCount == 2)
+        #expect(tab.markedTotalBytes == 32)
+        #expect(!tab.markedURLs.contains(root.appendingPathComponent(".secret").standardizedFileURL))
+
+        // Deselect all clears marks and counters
+        appState.deselectAllInActivePane()
+        #expect(tab.markedCount == 0)
+        #expect(tab.markedTotalBytes == 0)
+        #expect(tab.markedURLs.isEmpty)
+
+        // With Quick Filter active, selectAll only marks filtered visible entries
+        tab.appendQuickFilter("alpha")
+        appState.selectAllInActivePane()
+        #expect(tab.markedCount == 1)
+        #expect(tab.markedTotalBytes == 12)
+        #expect(tab.markedURLs == Set([root.appendingPathComponent("alpha.txt").standardizedFileURL]))
+
+        // Clearing filter and enabling hidden files allows selecting all 3 files
+        tab.clearQuickFilter()
+        appState.toggleShowHidden()
+        appState.selectAllInActivePane()
+        #expect(tab.markedCount == 3)
+        #expect(tab.markedTotalBytes == 37)
+
+        appState.deselectAllInActivePane()
+        #expect(tab.markedCount == 0)
+        #expect(tab.markedTotalBytes == 0)
+    }
+
+    @MainActor
     @Test("Navigating to parent places cursor on previously visited child directory")
     func navigateToParentSelectsChild() async throws {
         let root = try Self.makeTempDirectory()

@@ -22,6 +22,8 @@ struct FileTableView: NSViewRepresentable {
     let onNavigateParent: () -> Void
     let onBackspace: () -> Void
     let onToggleMark: () -> Void
+    let onSelectAll: () -> Void
+    let onDeselectAll: () -> Void
     let onSwitchPane: () -> Void
     let onSyncOppositePane: () -> Void
     let onToggleHidden: () -> Void
@@ -94,6 +96,8 @@ struct FileTableView: NSViewRepresentable {
         tableView.onNavigateParent = { [weak coordinator] in coordinator?.parent.onNavigateParent() }
         tableView.onBackspace = { [weak coordinator] in coordinator?.parent.onBackspace() }
         tableView.onToggleMark = { [weak coordinator] in coordinator?.parent.onToggleMark() }
+        tableView.onSelectAll = { [weak coordinator] in coordinator?.parent.onSelectAll() }
+        tableView.onDeselectAll = { [weak coordinator] in coordinator?.parent.onDeselectAll() }
         tableView.onToggleHidden = { [weak coordinator] in coordinator?.parent.onToggleHidden() }
         tableView.onBecomeActive = { [weak coordinator] in coordinator?.parent.onBecomeActive() }
         tableView.onQuickFilterAppend = { [weak coordinator] text in coordinator?.parent.onQuickFilterAppend(text) }
@@ -546,6 +550,8 @@ final class CommanderTableView: NSTableView {
     var onNavigateParent: (() -> Void)?
     var onBackspace: (() -> Void)?
     var onToggleMark: (() -> Void)?
+    var onSelectAll: (() -> Void)?
+    var onDeselectAll: (() -> Void)?
     var onToggleHidden: (() -> Void)?
     var onBecomeActive: (() -> Void)?
     var onQuickFilterAppend: ((String) -> Void)?
@@ -593,6 +599,17 @@ final class CommanderTableView: NSTableView {
         return accepted
     }
 
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(selectAll(_:)) {
+            return numberOfRows > 0
+        }
+        return super.validateUserInterfaceItem(item)
+    }
+
+    override func selectAll(_ sender: Any?) {
+        onSelectAll?()
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard isPaneActive else {
             return false
@@ -603,6 +620,11 @@ final class CommanderTableView: NSTableView {
 
         if mods == .command {
             switch key {
+            case "a":
+                if window?.firstResponder === self {
+                    onSelectAll?()
+                    return true
+                }
             case ".":
                 onToggleHidden?()
                 return true
@@ -628,6 +650,10 @@ final class CommanderTableView: NSTableView {
                 break
             }
         } else if mods == [.command, .shift] {
+            if key == "a", window?.firstResponder === self {
+                onDeselectAll?()
+                return true
+            }
             if key == "d" {
                 onAddBookmark?()
                 return true

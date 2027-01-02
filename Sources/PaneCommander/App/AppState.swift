@@ -472,6 +472,13 @@ final class TabState: Identifiable {
         recomputeVisibleEntries(preservingCurrentFocus: true)
     }
 
+    func selectAllVisible() {
+        for entry in visibleEntries where !entry.isParentLink {
+            markedURLs.insert(entry.url)
+        }
+        recomputeMarkMetrics()
+    }
+
     func toggleMarkAtCursorAndAdvance() {
         guard cursorIndex >= 0, cursorIndex < visibleEntries.count else { return }
         let entry = visibleEntries[cursorIndex]
@@ -925,6 +932,14 @@ final class AppState {
         activePane = activePane.opposite
         pane(activePane).requestTableFocus()
         syncQuickLookIfVisible()
+    }
+
+    func selectAllInActivePane() {
+        pane(activePane).activeTab.selectAllVisible()
+    }
+
+    func deselectAllInActivePane() {
+        pane(activePane).activeTab.clearMarks()
     }
 
     func matchOppositePaneToActive() {

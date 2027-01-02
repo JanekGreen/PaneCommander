@@ -58,6 +58,7 @@ Dyskretny, natywnie ostylowany pasek skrótów (klikalny myszką i sterowany kla
 * `Enter` (lub dwuklik) — wejście do katalogu, wejście do archiwum (`.zip`, `.rar`, `.7z`, `.tar.gz` / `.tgz`) lub otwarcie pliku domyślną aplikacją macOS.
 * `Backspace` — przejście do katalogu nadrzędnego (`..`), o ile nie jest aktywny szybki filtr.
 * `Spacja` — zaznaczenie/odznaczenie bieżącego elementu (w stylu Total Commandera: wyróżnienie kolorem + automatyczne przesunięcie kursora o 1 wiersz w dół).
+* `⌘A` / `⌘⇧A` — zaznaczenie wszystkich widocznych elementów w aktywnym panelu (z pominięciem `..` oraz z poszanowaniem `.dotfiles` i szybkiego filtra) / odznaczenie wszystkiego.
 * `⌘.` — globalne pokazywanie/ukrywanie plików ukrytych (`.dotfiles`).
 * `⌘L` — fokus i edycja ścieżki w aktywnym panelu.
 * `⌘T` / `⌘W` — nowa zakładka / zamknięcie bieżącej zakładki w aktywnym panelu.

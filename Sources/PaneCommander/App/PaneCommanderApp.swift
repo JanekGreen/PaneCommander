@@ -111,6 +111,17 @@ struct PaneCommanderApp: App {
                     appState.cycleTabInActivePane(forward: false)
                 }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
+
+                Divider()
+
+                Button(L10n.text("menu.nav.select_all")) {
+                    appState.selectAllInActivePane()
+                }
+
+                Button(L10n.text("menu.nav.deselect_all")) {
+                    appState.deselectAllInActivePane()
+                }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
             }
 
             CommandMenu(L10n.text("menu.operations")) {

@@ -101,6 +101,8 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `Enter` / `⌘↓` / double-click | Enter folder or archive (`.zip`, `.rar`, `.7z`, `.tar.gz`), or open file |
 | `Backspace` / `⌘↑` | Shrink quick filter or navigate to parent directory (`..`) |
 | `Space` | Toggle mark on item and advance cursor down |
+| `⌘A` | Select all visible items in active pane (skips `..`) |
+| `⌘⇧A` | Deselect all items in active pane |
 | *Any printable key* | Start / append to Quick Filter |
 | `Esc` | Clear Quick Filter / dismiss modal or inline editor |
 | `⌘L` | Edit path in breadcrumbs (supports `~`, confirm with `Enter`) |
@@ -301,6 +303,8 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `Enter` / `⌘↓` / dwuklik | Wejście do katalogu lub archiwum (`.zip`, `.rar`, `.7z`, `.tar.gz`), otwarcie pliku |
 | `Backspace` / `⌘↑` | Skrócenie szybkiego filtra lub przejście do katalogu nadrzędnego (`..`) |
 | `Spacja` | Zaznaczenie/odznaczenie elementu i przejście o wiersz niżej |
+| `⌘A` | Zaznacz wszystkie widoczne elementy w aktywnym panelu (pomija `..`) |
+| `⌘⇧A` | Odznacz wszystko w aktywnym panelu |
 | *Dowolny znak* | Uruchomienie / dopisywanie do szybkiego filtra (`Quick Filter`) |
 | `Esc` | Wyczyszczenie szybkiego filtra / zamknięcie modala lub edycji |
 | `⌘L` | Edycja ścieżki w pasku breadcrumbs (obsługa `~`, zatwierdzenie `Enter`) |

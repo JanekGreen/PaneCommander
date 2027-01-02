@@ -86,6 +86,14 @@ struct PaneView: View {
                 onToggleMark: {
                     tab.toggleMarkAtCursorAndAdvance()
                 },
+                onSelectAll: {
+                    appState.setActivePane(side)
+                    appState.selectAllInActivePane()
+                },
+                onDeselectAll: {
+                    appState.setActivePane(side)
+                    appState.deselectAllInActivePane()
+                },
                 onSwitchPane: {
                     appState.switchActivePane()
                 },

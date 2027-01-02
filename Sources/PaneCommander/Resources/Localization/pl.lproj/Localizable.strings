@@ -20,6 +20,8 @@
 "menu.nav.close_tab" = "Zamknij kartę";
 "menu.nav.next_tab" = "Następna karta";
 "menu.nav.prev_tab" = "Poprzednia karta";
+"menu.nav.select_all" = "Zaznacz wszystko (⌘A)";
+"menu.nav.deselect_all" = "Odznacz wszystko";
 
 "menu.operations" = "Operacje";
 "menu.ops.quicklook" = "Podgląd QuickLook (F3)";
