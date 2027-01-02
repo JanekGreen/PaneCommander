@@ -1060,6 +1060,7 @@ final class AppState {
     // QuickLook, Terminal & Search (Phase 5)
     var isSearchPalettePresented: Bool = false
     var searchMode: SearchMode = .spotlight
+    var isShortcutsSheetPresented: Bool = false
 
     let leftPane: PaneState
     let rightPane: PaneState
@@ -1097,6 +1098,7 @@ final class AppState {
         isBookmarksPopoverPresented
             || isQueuePopoverPresented
             || isSearchPalettePresented
+            || isShortcutsSheetPresented
             || newItemPrompt != nil
             || deletePrompt != nil
             || transferConflictPrompt != nil
@@ -2110,6 +2112,22 @@ final class AppState {
 
     func closeSearchPalette() {
         isSearchPalettePresented = false
+        pane(activePane).requestTableFocus()
+    }
+
+    func toggleShortcutsSheet() {
+        if isShortcutsSheetPresented {
+            closeShortcutsSheet()
+        } else {
+            isBookmarksPopoverPresented = false
+            isQueuePopoverPresented = false
+            isSearchPalettePresented = false
+            isShortcutsSheetPresented = true
+        }
+    }
+
+    func closeShortcutsSheet() {
+        isShortcutsSheetPresented = false
         pane(activePane).requestTableFocus()
     }
 

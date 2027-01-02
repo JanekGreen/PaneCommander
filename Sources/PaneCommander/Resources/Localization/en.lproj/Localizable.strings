@@ -43,6 +43,7 @@
 "menu.view.hide_hidden" = "Hide Hidden Files";
 "menu.view.show_hidden" = "Show Hidden Files";
 "menu.view.refresh" = "Refresh Active Pane";
+"menu.help.shortcuts" = "Keyboard Shortcuts (F1)";
 
 /* Toolbar */
 "toolbar.bookmarks" = "Bookmarks";
@@ -275,3 +276,49 @@
 "error.archive.missing_paths" = "Missing archive path or destination directory.";
 "error.archive.missing_entries" = "Missing entries to extract.";
 "error.op.missing_destination" = "Missing destination directory.";
+
+/* Keyboard Shortcuts Sheet (F1) */
+"shortcuts.title" = "Keyboard Shortcuts";
+"shortcuts.filter.placeholder" = "Filter shortcuts...";
+"shortcuts.empty" = "No shortcuts matching “%@”";
+"shortcuts.footer.count" = "Shortcuts: %d";
+"shortcuts.footer.hint" = "F1 / Esc close";
+"shortcuts.section.navigation" = "Navigation & Selection";
+"shortcuts.section.tabs" = "Tabs";
+"shortcuts.section.search_view" = "Search, Bookmarks & View";
+"shortcuts.section.operations" = "File Operations & Archives";
+"shortcuts.item.nav.tab" = "Switch active pane (left ↔ right)";
+"shortcuts.item.nav.sync" = "Open active folder (or archive) in opposite pane";
+"shortcuts.item.nav.move" = "Move cursor up / down";
+"shortcuts.item.nav.home_end" = "Jump to top / bottom of list";
+"shortcuts.item.nav.enter" = "Enter folder or archive, or open file";
+"shortcuts.item.nav.parent" = "Shrink filter or go to parent folder (..)";
+"shortcuts.item.nav.mark" = "Toggle mark and advance cursor down";
+"shortcuts.item.nav.select_all" = "Select all visible items (skips ..)";
+"shortcuts.item.nav.deselect_all" = "Deselect all items";
+"shortcuts.item.nav.quick_filter" = "Start / append to Quick Filter";
+"shortcuts.item.nav.esc" = "Clear filter / close modal or search";
+"shortcuts.item.nav.edit_path" = "Edit path in breadcrumbs";
+"shortcuts.item.tabs.new" = "New tab in active pane";
+"shortcuts.item.tabs.close" = "Close active tab (window: ⌘⇧W)";
+"shortcuts.item.tabs.next" = "Next tab in active pane";
+"shortcuts.item.tabs.prev" = "Previous tab in active pane";
+"shortcuts.item.view.search" = "Search palette (Spotlight / Disk Scan)";
+"shortcuts.item.view.search_in_pane" = "Feed to Listbox — recursive search (+hidden)";
+"shortcuts.item.view.reveal" = "Reveal search result in parent folder";
+"shortcuts.item.view.bookmarks" = "Bookmarks & Drives popover";
+"shortcuts.item.view.add_bookmark" = "Add current folder to Bookmarks";
+"shortcuts.item.view.hidden" = "Show / hide hidden files (.dotfiles)";
+"shortcuts.item.view.refresh" = "Refresh active pane";
+"shortcuts.item.view.quicklook" = "QuickLook preview";
+"shortcuts.item.view.terminal" = "Open current folder in Terminal.app";
+"shortcuts.item.view.shortcuts" = "Show this keyboard shortcuts list";
+"shortcuts.item.ops.copy" = "Copy to opposite pane / extract from archive";
+"shortcuts.item.ops.pack_zip" = "Pack selected items to ZIP archive";
+"shortcuts.item.ops.unpack" = "Unpack .zip, .rar, .7z, or .tar.gz archive";
+"shortcuts.item.ops.move" = "Move to opposite pane";
+"shortcuts.item.ops.rename" = "Inline rename";
+"shortcuts.item.ops.new_folder" = "New folder";
+"shortcuts.item.ops.new_file" = "New empty file";
+"shortcuts.item.ops.trash" = "Move to Trash";
+"shortcuts.item.ops.delete_permanent" = "Delete permanently (bypasses Trash)";

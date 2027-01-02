@@ -204,6 +204,9 @@ struct PaneView: View {
                 onUnpackArchive: {
                     appState.setActivePane(side)
                     appState.requestUnpackArchive()
+                },
+                onToggleShortcuts: {
+                    appState.toggleShortcutsSheet()
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -128,6 +128,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `⌘R` | Refresh active pane |
 | `F3` | QuickLook preview |
 | `F12` | Open current directory in `Terminal.app` |
+| `F1` | Show keyboard shortcuts reference sheet |
 
 #### File Operations & Archives
 | Shortcut | Action |
@@ -333,6 +334,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | `⌘R` | Odświeżenie aktywnego panelu |
 | `F3` | Podgląd QuickLook |
 | `F12` | Otwórz bieżący katalog w `Terminal.app` |
+| `F1` | Pokaż listę wszystkich skrótów klawiszowych |
 
 #### Operacje na plikach i archiwa
 | Skrót | Działanie |

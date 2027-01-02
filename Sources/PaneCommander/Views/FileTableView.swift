@@ -54,6 +54,7 @@ struct FileTableView: NSViewRepresentable {
     let onRevealInFolder: () -> Void
     let onPackZip: () -> Void
     let onUnpackArchive: () -> Void
+    let onToggleShortcuts: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -127,6 +128,7 @@ struct FileTableView: NSViewRepresentable {
         tableView.onRevealInFolder = { [weak coordinator] in coordinator?.parent.onRevealInFolder() }
         tableView.onPackZip = { [weak coordinator] in coordinator?.parent.onPackZip() }
         tableView.onUnpackArchive = { [weak coordinator] in coordinator?.parent.onUnpackArchive() }
+        tableView.onToggleShortcuts = { [weak coordinator] in coordinator?.parent.onToggleShortcuts() }
 
         coordinator.tableView = tableView
         coordinator.sync(with: self, forceReload: true)
@@ -659,6 +661,7 @@ final class CommanderTableView: NSTableView {
     var onRevealInFolder: (() -> Void)?
     var onPackZip: (() -> Void)?
     var onUnpackArchive: (() -> Void)?
+    var onToggleShortcuts: (() -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -828,6 +831,11 @@ final class CommanderTableView: NSTableView {
         case 101: // F9
             if mods == .option {
                 onUnpackArchive?()
+                return
+            }
+        case 122: // F1
+            if mods.isEmpty {
+                onToggleShortcuts?()
                 return
             }
         case 99: // F3

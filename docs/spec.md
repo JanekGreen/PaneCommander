@@ -109,6 +109,7 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
 ### 3.5. Podgląd, wyszukiwanie i integracje
 * **`F3` Podgląd QuickLook:** natywny systemowy `QLPreviewPanel` (`Quartz.QuickLookUI`), obsługujący obrazy, PDF, kod, dokumenty, wideo bez zewnętrznych zależności.
 * **`F12` Otwórz w Terminalu:** otwiera bieżący katalog aktywnego panelu w systemowym `Terminal.app` (lub skonfigurowanym edytorze/terminalu w przyszłości).
+* **`F1` Lista skrótów klawiszowych:** otwiera wyszukiwalny arkusz (sheet) z pełną listą skrótów pogrupowanych tematycznie (również z menu `Pomoc` / `Help`).
 * **`⌘F` Wyszukiwanie (Wariant A — Spotlight + dysk):**
   * Paleta wyszukiwania ograniczona domyślnie do drzewa bieżącego katalogu aktywnego panelu.
   * **Tryb domyślny:** systemowy indeks **Spotlight (`NSMetadataQuery`)** — błyskawiczne wyniki bez obciążania dysku.

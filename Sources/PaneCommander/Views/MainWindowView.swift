@@ -135,8 +135,16 @@ struct MainWindowView: View {
                 appState.pane(appState.activePane).requestTableFocus()
             }
         }
+        .onChange(of: appState.isShortcutsSheetPresented) { _, isPresented in
+            if !isPresented {
+                appState.pane(appState.activePane).requestTableFocus()
+            }
+        }
         .sheet(isPresented: $appState.isSearchPalettePresented) {
             SearchPaletteView(appState: appState)
+        }
+        .sheet(isPresented: $appState.isShortcutsSheetPresented) {
+            ShortcutsSheetView(appState: appState)
         }
         .sheet(item: $appState.newItemPrompt) { prompt in
             NewItemSheet(

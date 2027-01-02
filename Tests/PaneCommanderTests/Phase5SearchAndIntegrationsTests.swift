@@ -573,4 +573,52 @@ struct Phase5SearchAndIntegrationsTests {
         #expect(tab.visibleEntries[1].name == "piomi_website.txt")
         #expect(tab.searchResultsState?.isSearching == false)
     }
+
+    @MainActor
+    @Test("KeyboardShortcutCatalog has unique localized entries and AppState toggles F1 shortcuts sheet cleanly")
+    func keyboardShortcutsCatalogAndToggle() {
+        let sections = KeyboardShortcutCatalog.sections
+        #expect(sections.count == 4)
+
+        let allItems = sections.flatMap(\.items)
+        let ids = allItems.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        #expect(allItems.count == KeyboardShortcutCatalog.totalShortcutCount)
+        #expect(allItems.allSatisfy { !$0.keys.isEmpty && !$0.description.isEmpty && $0.description != $0.descriptionKey })
+
+        let allKeys = Set(allItems.map(\.keys))
+        for expected in ["F1", "⌥F7", "⌘F", "⌘D", "⌘A", "⌘=", "F5", "⌥F5", "⌥F9"] {
+            #expect(allKeys.contains(expected))
+        }
+
+        // Filtering by key and by description
+        let byKey = KeyboardShortcutCatalog.filteredSections(matching: "⌥F7").flatMap(\.items)
+        #expect(byKey.contains { $0.keys == "⌥F7" })
+        let byEmpty = KeyboardShortcutCatalog.filteredSections(matching: "   ")
+        #expect(byEmpty.count == sections.count)
+        let byNone = KeyboardShortcutCatalog.filteredSections(matching: "nonexistent_xyz_123")
+        #expect(byNone.isEmpty)
+
+        // AppState toggle closes other popovers and updates isAnyModalOpen
+        let appState = AppState(
+            leftInitialURL: FileManager.default.homeDirectoryForCurrentUser,
+            rightInitialURL: FileManager.default.homeDirectoryForCurrentUser,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        appState.isBookmarksPopoverPresented = true
+        appState.isSearchPalettePresented = true
+        #expect(!appState.isShortcutsSheetPresented)
+
+        appState.toggleShortcutsSheet()
+        #expect(appState.isShortcutsSheetPresented)
+        #expect(appState.isAnyModalOpen)
+        #expect(!appState.isBookmarksPopoverPresented)
+        #expect(!appState.isSearchPalettePresented)
+
+        appState.toggleShortcutsSheet()
+        #expect(!appState.isShortcutsSheetPresented)
+        #expect(!appState.isAnyModalOpen)
+    }
 }

@@ -43,6 +43,7 @@
 "menu.view.hide_hidden" = "Ukryj pliki ukryte";
 "menu.view.show_hidden" = "Pokaż pliki ukryte";
 "menu.view.refresh" = "Odśwież aktywny panel";
+"menu.help.shortcuts" = "Skróty klawiszowe (F1)";
 
 /* Pasek narzędzi */
 "toolbar.bookmarks" = "Ulubione";
@@ -275,3 +276,49 @@
 "error.archive.missing_paths" = "Brak ścieżki archiwum lub katalogu docelowego.";
 "error.archive.missing_entries" = "Brak danych wpisów do wypakowania.";
 "error.op.missing_destination" = "Brak katalogu docelowego.";
+
+/* Lista skrótów klawiszowych (F1) */
+"shortcuts.title" = "Skróty klawiszowe";
+"shortcuts.filter.placeholder" = "Filtruj skróty...";
+"shortcuts.empty" = "Brak skrótów pasujących do „%@”";
+"shortcuts.footer.count" = "Skróty: %d";
+"shortcuts.footer.hint" = "F1 / Esc zamknij";
+"shortcuts.section.navigation" = "Nawigacja i zaznaczanie";
+"shortcuts.section.tabs" = "Zakładki";
+"shortcuts.section.search_view" = "Wyszukiwanie, ulubione i widok";
+"shortcuts.section.operations" = "Operacje na plikach i archiwa";
+"shortcuts.item.nav.tab" = "Przełącz aktywny panel (lewy ↔ prawy)";
+"shortcuts.item.nav.sync" = "Otwórz aktywny katalog (lub archiwum) w drugim panelu";
+"shortcuts.item.nav.move" = "Ruch kursorem w górę / w dół";
+"shortcuts.item.nav.home_end" = "Skok na początek / koniec listy";
+"shortcuts.item.nav.enter" = "Wejdź do folderu/archiwum lub otwórz plik";
+"shortcuts.item.nav.parent" = "Skróć filtr lub przejdź wyżej (..)";
+"shortcuts.item.nav.mark" = "Zaznacz / odznacz i przejdź niżej";
+"shortcuts.item.nav.select_all" = "Zaznacz wszystko (pomija ..)";
+"shortcuts.item.nav.deselect_all" = "Odznacz wszystko";
+"shortcuts.item.nav.quick_filter" = "Uruchom / dopisuj do szybkiego filtra";
+"shortcuts.item.nav.esc" = "Wyczyść filtr / zamknij okno lub wyniki";
+"shortcuts.item.nav.edit_path" = "Edytuj ścieżkę w breadcrumbs";
+"shortcuts.item.tabs.new" = "Nowa karta w aktywnym panelu";
+"shortcuts.item.tabs.close" = "Zamknij aktywną kartę (okno: ⌘⇧W)";
+"shortcuts.item.tabs.next" = "Następna karta w aktywnym panelu";
+"shortcuts.item.tabs.prev" = "Poprzednia karta w aktywnym panelu";
+"shortcuts.item.view.search" = "Paleta wyszukiwania (Spotlight / skanowanie dysku)";
+"shortcuts.item.view.search_in_pane" = "Feed to Listbox — szukanie rekurencyjne (+ukryte)";
+"shortcuts.item.view.reveal" = "Pokaż wynik wyszukiwania w folderze";
+"shortcuts.item.view.bookmarks" = "Popover Ulubionych i dysków";
+"shortcuts.item.view.add_bookmark" = "Dodaj bieżący katalog do Ulubionych";
+"shortcuts.item.view.hidden" = "Pokaż / ukryj pliki ukryte (.dotfiles)";
+"shortcuts.item.view.refresh" = "Odśwież aktywny panel";
+"shortcuts.item.view.quicklook" = "Podgląd QuickLook";
+"shortcuts.item.view.terminal" = "Otwórz bieżący katalog w Terminal.app";
+"shortcuts.item.view.shortcuts" = "Pokaż listę skrótów klawiszowych";
+"shortcuts.item.ops.copy" = "Kopiuj do drugiego panelu / wypakuj z archiwum";
+"shortcuts.item.ops.pack_zip" = "Spakuj zaznaczone do archiwum ZIP";
+"shortcuts.item.ops.unpack" = "Rozpakuj archiwum .zip, .rar, .7z lub .tar.gz";
+"shortcuts.item.ops.move" = "Przenieś do drugiego panelu";
+"shortcuts.item.ops.rename" = "Zmiana nazwy w miejscu";
+"shortcuts.item.ops.new_folder" = "Nowy folder";
+"shortcuts.item.ops.new_file" = "Nowy pusty plik";
+"shortcuts.item.ops.trash" = "Usuń do Kosza";
+"shortcuts.item.ops.delete_permanent" = "Usuń na stałe (z pominięciem Kosza)";

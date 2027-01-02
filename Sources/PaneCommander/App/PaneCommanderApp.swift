@@ -198,6 +198,12 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut("r", modifiers: .command)
             }
+
+            CommandGroup(replacing: .help) {
+                Button(L10n.text("menu.help.shortcuts")) {
+                    appState.toggleShortcutsSheet()
+                }
+            }
         }
     }
 }
