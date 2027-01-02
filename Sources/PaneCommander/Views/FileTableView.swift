@@ -14,6 +14,8 @@ struct FileTableView: NSViewRepresentable {
     let isEditingPath: Bool
     let isModalOpen: Bool
     let renamingURL: URL?
+    let isSearchFieldFocused: Bool
+    let isSearchBarVisible: Bool
     let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
@@ -47,6 +49,8 @@ struct FileTableView: NSViewRepresentable {
     let onQuickLook: () -> Void
     let onOpenTerminal: () -> Void
     let onOpenSearch: () -> Void
+    let onBeginInlineSearch: () -> Void
+    let onRevealInFolder: () -> Void
     let onPackZip: () -> Void
     let onUnpackArchive: () -> Void
 
@@ -89,7 +93,8 @@ struct FileTableView: NSViewRepresentable {
 
         let coordinator = context.coordinator
         tableView.isPaneActive = isActive
-        tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isModalOpen && renamingURL == nil
+        tableView.isSearchBarVisible = isSearchBarVisible
+        tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isModalOpen && renamingURL == nil && !isSearchFieldFocused
         tableView.onSwitchPane = { [weak coordinator] in coordinator?.parent.onSwitchPane() }
         tableView.onSyncOppositePane = { [weak coordinator] in coordinator?.parent.onSyncOppositePane() }
         tableView.onActivateRow = { [weak coordinator] in coordinator?.parent.onActivateRow() }
@@ -117,6 +122,8 @@ struct FileTableView: NSViewRepresentable {
         tableView.onQuickLook = { [weak coordinator] in coordinator?.parent.onQuickLook() }
         tableView.onOpenTerminal = { [weak coordinator] in coordinator?.parent.onOpenTerminal() }
         tableView.onOpenSearch = { [weak coordinator] in coordinator?.parent.onOpenSearch() }
+        tableView.onBeginInlineSearch = { [weak coordinator] in coordinator?.parent.onBeginInlineSearch() }
+        tableView.onRevealInFolder = { [weak coordinator] in coordinator?.parent.onRevealInFolder() }
         tableView.onPackZip = { [weak coordinator] in coordinator?.parent.onPackZip() }
         tableView.onUnpackArchive = { [weak coordinator] in coordinator?.parent.onUnpackArchive() }
 
@@ -168,6 +175,7 @@ struct FileTableView: NSViewRepresentable {
         private var lastIsEditingPath: Bool = false
         private var lastIsModalOpen: Bool = false
         private var lastRenamingURL: URL?
+        private var lastIsSearchFieldFocused: Bool = false
         private var lastFocusRequestID: UInt64 = 0
         private var lastCursorIndex: Int = -1
         private var isProgrammaticUpdate = false
@@ -222,7 +230,8 @@ struct FileTableView: NSViewRepresentable {
             guard let tableView else { return }
             attachWindowObserversIfNeeded(for: tableView.window)
             tableView.isPaneActive = state.isActive
-            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil
+            tableView.isSearchBarVisible = state.isSearchBarVisible
+            tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil && !state.isSearchFieldFocused
 
             isProgrammaticUpdate = true
             defer { isProgrammaticUpdate = false }
@@ -250,11 +259,13 @@ struct FileTableView: NSViewRepresentable {
             let wasEditingPath = lastIsEditingPath && !state.isEditingPath
             let wasModalOpen = lastIsModalOpen && !state.isModalOpen
             let wasRenaming = lastRenamingURL != nil && state.renamingURL == nil
+            let wasSearchFieldFocused = lastIsSearchFieldFocused && !state.isSearchFieldFocused
             let renameStarted = lastRenamingURL != state.renamingURL && state.renamingURL != nil
             let focusRequestChanged = lastFocusRequestID != state.focusRequestID
 
             lastIsEditingPath = state.isEditingPath
             lastIsModalOpen = state.isModalOpen
+            lastIsSearchFieldFocused = state.isSearchFieldFocused
             lastFocusRequestID = state.focusRequestID
 
             if entriesChanged {
@@ -319,13 +330,13 @@ struct FileTableView: NSViewRepresentable {
                 }
             }
 
-            if state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil
-                && (activeChanged || wasEditingPath || wasModalOpen || wasRenaming || focusRequestChanged) {
+            if state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil && !state.isSearchFieldFocused
+                && (activeChanged || wasEditingPath || wasModalOpen || wasRenaming || wasSearchFieldFocused || focusRequestChanged) {
                 if let window = tableView.window, window.firstResponder !== tableView {
                     DispatchQueue.main.async { [weak self, weak tableView, weak window] in
                         guard let self, let tableView, let window else { return }
                         if self.parent.isActive, !self.parent.isEditingPath, !self.parent.isModalOpen,
-                           self.parent.renamingURL == nil, window.firstResponder !== tableView {
+                           self.parent.renamingURL == nil, !self.parent.isSearchFieldFocused, window.firstResponder !== tableView {
                             window.makeFirstResponder(tableView)
                         }
                     }
@@ -541,6 +552,7 @@ struct FileTableView: NSViewRepresentable {
 
 final class CommanderTableView: NSTableView {
     var isPaneActive = false
+    var isSearchBarVisible = false
     var shouldFocusOnAttach = false
     private var didAttemptInitialFocus = false
 
@@ -571,6 +583,8 @@ final class CommanderTableView: NSTableView {
     var onQuickLook: (() -> Void)?
     var onOpenTerminal: (() -> Void)?
     var onOpenSearch: (() -> Void)?
+    var onBeginInlineSearch: (() -> Void)?
+    var onRevealInFolder: (() -> Void)?
     var onPackZip: (() -> Void)?
     var onUnpackArchive: (() -> Void)?
 
@@ -619,6 +633,10 @@ final class CommanderTableView: NSTableView {
         let key = event.charactersIgnoringModifiers?.lowercased()
 
         if mods == .command {
+            if (event.keyCode == 36 || event.keyCode == 76) && window?.firstResponder === self {
+                onRevealInFolder?()
+                return true
+            }
             switch key {
             case "a":
                 if window?.firstResponder === self {
@@ -693,6 +711,10 @@ final class CommanderTableView: NSTableView {
                 onActivateRow?()
                 return
             }
+            if mods == .command {
+                onRevealInFolder?()
+                return
+            }
         case 125: // Down Arrow
             if mods == .command {
                 onActivateRow?()
@@ -764,6 +786,10 @@ final class CommanderTableView: NSTableView {
                 onNewFile?()
                 return
             }
+            if mods == .option {
+                onBeginInlineSearch?()
+                return
+            }
         case 100: // F8
             if mods.isEmpty {
                 onDelete?(false)
@@ -793,7 +819,8 @@ final class CommanderTableView: NSTableView {
             break
         }
 
-        if mods.isEmpty || mods == .shift,
+        if !isSearchBarVisible,
+           mods.isEmpty || mods == .shift,
            let characters = event.characters,
            Self.isPrintableQuickFilterInput(characters) {
             onQuickFilterAppend?(characters)

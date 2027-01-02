@@ -113,7 +113,11 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
   * Paleta wyszukiwania ograniczona domyślnie do drzewa bieżącego katalogu aktywnego panelu.
   * **Tryb domyślny:** systemowy indeks **Spotlight (`NSMetadataQuery`)** — błyskawiczne wyniki bez obciążania dysku.
   * **Tryb alternatywny (przełącznik w palecie):** **Skanowanie dysku (`FileManager.enumerator`)** — dla plików ukrytych i katalogów nieindeksowanych przez Spotlight (np. `.git`, `node_modules`).
-  * Wybór wyniku przenosi aktywny panel bezpośrednio do katalogu i ustawia kursor na znalezionym pliku.
+  * Wybór wyniku (`Enter`) przenosi aktywny panel bezpośrednio do katalogu i ustawia kursor na znalezionym pliku, a przycisk **`Do panelu ⌘↵`** (`⌘Enter`) przenosi wyniki do listy w aktywnym panelu.
+* **`⌥F7` Szukaj w panelu (*Feed to listbox*):**
+  * Dolny pasek wyszukiwania (analogiczny do szybkiego filtra) uruchamiający rekurencyjne skanowanie dysku **zawsze z plikami i folderami ukrytymi** oraz prezentujący wyniki bezpośrednio w tabeli aktywnego panelu (z badge'em `WYNIKI` w breadcrumbs i wierszem `..` wracającym do katalogu startowego).
+  * `Enter` (Opcja A) otwiera zwykły plik lub wychodzi z wyników i wchodzi do katalogu/archiwum; **`⌘Enter`** przechodzi do katalogu nadrzędnego pliku i zaznacza go kursorem (włączając `.dotfiles`, jeśli plik lub jego ścieżka są ukryte).
+  * Na wynikach działają standardowe operacje (`Spacja`, `⌘A`, `F3`, `F5`, `⌥F5` ze wspólnym katalogiem bazowym, `F6`, `⇧F6` w miejscu, `F8`/`⇧F8`). `Esc` lub `Backspace` zamyka wyniki.
 
 ---
 
@@ -121,7 +125,7 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
 
 Aby wersja 1 powstała szybko i była stabilna, poniższe elementy odkładamy świadomie na kolejne etapy:
 * Konfigurowanie widoczności i kolejności kolumn (PPM na nagłówek tabeli).
-* Wyszukiwanie w treści plików oraz akcja *Feed to listbox* (wstawienie wyników `⌘F` jako wirtualnej listy w panelu).
+* Wyszukiwanie w treści plików.
 * Konfiguracja własnego terminala/edytora pod `F12` (np. Ghostty, iTerm2, VS Code) oraz własnych skrótów klawiszowych.
 * Tworzenie archiwów innych niż `.zip` (np. `.tar.gz`, `.7z`, `.rar`).
 * Połączenia zdalne (SFTP/SMB) i porównywanie katalogów.

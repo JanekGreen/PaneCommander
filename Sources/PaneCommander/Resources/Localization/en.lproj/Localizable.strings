@@ -14,6 +14,8 @@
 "menu.nav.bookmarks" = "Bookmarks";
 "menu.nav.add_bookmark" = "Add Folder to Bookmarks";
 "menu.nav.search" = "Search...";
+"menu.nav.search_in_pane" = "Search in Pane (⌥F7)";
+"menu.nav.reveal_in_folder" = "Reveal Result in Folder (⌘↵)";
 "menu.nav.parent" = "Parent Folder";
 "menu.nav.open_selected" = "Open Selected Item";
 "menu.nav.new_tab" = "New Tab";
@@ -75,6 +77,8 @@
 "fn.rename" = "Rename";
 "fn.new_folder" = "New folder";
 "fn.new_file" = "New file";
+"fn.search_in_pane" = "Search in pane";
+"fn.search_in_pane.help" = "Search subfolders into pane (⌥F7)";
 "fn.delete" = "Delete";
 "fn.delete_permanently" = "Delete permanently";
 "fn.unpack" = "Unpack";
@@ -125,6 +129,11 @@
 "search.footer.searching" = "Searching...";
 "search.footer.ready" = "Ready";
 "search.footer.hints" = "↑↓ navigate · Enter reveal file · Esc close";
+"search.results.badge" = "SEARCH";
+"search.inline.placeholder" = "Search subfolders (+hidden, e.g. *.swift)...";
+"search.inline.close.help" = "Exit search results (Esc)";
+"search.inline.reveal_hint" = "⌘↵ reveal";
+"search.palette.feed_button" = "Feed to listbox ⌘↵";
 
 /* Queue Popover */
 "queue.title" = "Background Operation Queue";
@@ -233,6 +242,9 @@
 "toast.not_supported_archive" = "File “%@” is not a supported archive (.zip, .rar, .7z, .tar.gz).";
 "toast.select_to_preview" = "Select a file or folder to preview.";
 "toast.archive_file_read_only" = "File inside %@ archive (read-only). Use F5 to extract.";
+"toast.search_not_in_archive" = "Inline search is not available inside an archive.";
+"toast.new_item_not_in_search" = "Cannot create new files or folders inside search results.";
+"toast.dest_is_search_results" = "Destination pane is showing search results.";
 
 /* Errors */
 "error.exit_code" = "Exit code %d";

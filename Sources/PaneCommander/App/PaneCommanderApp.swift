@@ -79,6 +79,15 @@ struct PaneCommanderApp: App {
                 }
                 .keyboardShortcut("f", modifiers: .command)
 
+                Button(L10n.text("menu.nav.search_in_pane")) {
+                    appState.beginInlineSearchInActivePane()
+                }
+
+                Button(L10n.text("menu.nav.reveal_in_folder")) {
+                    appState.revealCurrentSearchResultInFolder(in: appState.activePane)
+                }
+                .disabled(!appState.pane(appState.activePane).activeTab.hasActiveSearchQuery)
+
                 Button(L10n.text("menu.nav.parent")) {
                     appState.handleBackspaceInActivePane()
                 }

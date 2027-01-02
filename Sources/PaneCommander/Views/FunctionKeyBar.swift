@@ -51,12 +51,19 @@ struct FunctionKeyBar: View {
                 )
 
                 fnButton(
-                    key: shift ? "⇧F7" : "F7",
-                    label: shift ? L10n.text("fn.new_file") : L10n.text("fn.new_folder"),
+                    key: (option && !shift) ? "⌥F7" : (shift ? "⇧F7" : "F7"),
+                    label: (option && !shift) ? L10n.text("fn.search_in_pane") : (shift ? L10n.text("fn.new_file") : L10n.text("fn.new_folder")),
                     isEnabled: true,
                     isDestructive: false,
-                    action: { appState.requestNewItem(isFile: shift) }
+                    action: {
+                        if option && !shift {
+                            appState.beginInlineSearchInActivePane()
+                        } else {
+                            appState.requestNewItem(isFile: shift)
+                        }
+                    }
                 )
+                .help((option && !shift) ? L10n.text("fn.search_in_pane.help") : "")
 
                 fnButton(
                     key: shift ? "⇧F8" : "F8",

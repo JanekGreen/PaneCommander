@@ -14,6 +14,8 @@
 "menu.nav.bookmarks" = "Ulubione";
 "menu.nav.add_bookmark" = "Dodaj katalog do ulubionych";
 "menu.nav.search" = "Szukaj...";
+"menu.nav.search_in_pane" = "Szukaj w panelu (⌥F7)";
+"menu.nav.reveal_in_folder" = "Pokaż wynik w folderze (⌘↵)";
 "menu.nav.parent" = "Katalog nadrzędny";
 "menu.nav.open_selected" = "Otwórz zaznaczony element";
 "menu.nav.new_tab" = "Nowa karta";
@@ -75,6 +77,8 @@
 "fn.rename" = "Zmień nazwę";
 "fn.new_folder" = "Nowy folder";
 "fn.new_file" = "Nowy plik";
+"fn.search_in_pane" = "Szukaj w panelu";
+"fn.search_in_pane.help" = "Szukaj w podfolderach do panelu (⌥F7)";
 "fn.delete" = "Usuń";
 "fn.delete_permanently" = "Usuń trwale";
 "fn.unpack" = "Rozpakuj";
@@ -125,6 +129,11 @@
 "search.footer.searching" = "Szukanie...";
 "search.footer.ready" = "Gotowe";
 "search.footer.hints" = "↑↓ nawigacja · Enter przejdź do pliku · Esc zamknij";
+"search.results.badge" = "WYNIKI";
+"search.inline.placeholder" = "Szukaj w podfolderach (+ukryte, np. *.swift)...";
+"search.inline.close.help" = "Zamknij wyniki wyszukiwania (Esc)";
+"search.inline.reveal_hint" = "⌘↵ pokaż w folderze";
+"search.palette.feed_button" = "Do panelu ⌘↵";
 
 /* Popover kolejki */
 "queue.title" = "Kolejka operacji w tle";
@@ -233,6 +242,9 @@
 "toast.not_supported_archive" = "Plik „%@” nie jest obsługiwanym archiwum (.zip, .rar, .7z, .tar.gz).";
 "toast.select_to_preview" = "Wybierz plik lub folder do podglądu.";
 "toast.archive_file_read_only" = "Plik wewnątrz archiwum %@ (tylko odczyt). Użyj F5, aby wypakować.";
+"toast.search_not_in_archive" = "Wyszukiwanie w panelu nie działa wewnątrz archiwum.";
+"toast.new_item_not_in_search" = "Nie można tworzyć nowych plików ani folderów w wynikach wyszukiwania.";
+"toast.dest_is_search_results" = "Panel docelowy wyświetla wyniki wyszukiwania.";
 
 /* Błędy */
 "error.exit_code" = "Kod wyjścia %d";

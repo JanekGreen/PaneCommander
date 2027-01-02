@@ -85,16 +85,18 @@ struct BreadcrumbsBar: View {
                     .frame(width: 20, height: 20)
             }
             .buttonStyle(.borderless)
-            .disabled(!tab.isInsideArchive && FileSystemService.parentURL(of: tab.currentURL) == nil)
+            .disabled(!tab.isInsideArchive && !tab.hasActiveSearchQuery && FileSystemService.parentURL(of: tab.currentURL) == nil)
             .help(L10n.text("breadcrumbs.parent.help"))
 
-            if let archiveLoc = tab.archiveLocation {
+            if let search = tab.searchResultsState, tab.hasActiveSearchQuery {
+                searchBreadcrumbTrail(search)
+            } else if let archiveLoc = tab.archiveLocation {
                 archiveBreadcrumbTrail(archiveLoc)
             } else {
                 diskBreadcrumbTrail
             }
 
-            if tab.isLoading {
+            if tab.isLoading || (tab.searchResultsState?.isSearching == true) {
                 ProgressView()
                     .controlSize(.mini)
                     .padding(.trailing, 2)
@@ -112,6 +114,73 @@ struct BreadcrumbsBar: View {
             .buttonStyle(.plain)
             .help(L10n.text("breadcrumbs.edit.help"))
         }
+    }
+
+    @ViewBuilder
+    private func searchBreadcrumbTrail(_ search: SearchResultsState) -> some View {
+        let segments = PathResolver.segments(for: search.rootURL)
+        let trimmedQuery = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Text(L10n.text("search.results.badge"))
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.16))
+            )
+
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
+                    if index > 1 {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 1)
+                    }
+
+                    Button {
+                        appState.setActivePane(side)
+                        tab.navigate(to: segment.url)
+                        pane.requestTableFocus()
+                    } label: {
+                        Text(segment.title)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, segment.title == "/" ? 3 : 4)
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 1)
+
+                Text("⌕ \(trimmedQuery)")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(isActivePane ? .primary : .secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        Button {
+            appState.cancelInlineSearch(in: side)
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L10n.text("search.inline.close.help"))
     }
 
     @ViewBuilder

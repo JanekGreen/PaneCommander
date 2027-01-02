@@ -31,9 +31,18 @@ struct SearchProgressSnapshot: Sendable, Equatable {
     static let empty = SearchProgressSnapshot(items: [], isSearching: false, reachedLimit: false)
 }
 
+struct InlineDiskSearchSnapshot: Sendable {
+    let entries: [FileEntry]
+    let isSearching: Bool
+    let reachedLimit: Bool
+
+    static let empty = InlineDiskSearchSnapshot(entries: [], isSearching: false, reachedLimit: false)
+}
+
 @MainActor
 final class SpotlightSearchSession {
     nonisolated static let defaultMaxResults = 200
+    nonisolated static let defaultInlineMaxResults = 2_000
 
     nonisolated(unsafe) private var metadataQuery: NSMetadataQuery?
     nonisolated(unsafe) private var metadataObservers: [NSObjectProtocol] = []
@@ -304,6 +313,60 @@ final class SpotlightSearchSession {
         }
 
         return SearchProgressSnapshot(items: results, isSearching: false, reachedLimit: reachedLimit)
+    }
+
+    nonisolated static func scanDiskFileEntries(
+        in rootURL: URL,
+        query rawQuery: String,
+        maxResults: Int = defaultInlineMaxResults,
+        onBatch: (@Sendable ([FileEntry]) -> Void)? = nil
+    ) -> InlineDiskSearchSnapshot {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .empty
+        }
+        let standardizedRoot = rootURL.standardizedFileURL
+        guard let enumerator = FileManager.default.enumerator(
+            at: standardizedRoot,
+            includingPropertiesForKeys: FileEntry.preloadedResourceKeys,
+            options: [.skipsPackageDescendants]
+        ) else {
+            return InlineDiskSearchSnapshot(entries: [], isSearching: false, reachedLimit: false)
+        }
+
+        var results: [FileEntry] = []
+        var reachedLimit = false
+        var lastBatchCount = 0
+        var lastBatchTime = Date()
+        let matcher = makeMatcher(for: trimmed)
+
+        for case let candidateURL as URL in enumerator {
+            if Task.isCancelled {
+                return InlineDiskSearchSnapshot(entries: results, isSearching: false, reachedLimit: reachedLimit)
+            }
+            let name = candidateURL.lastPathComponent
+            guard matches(name: name, with: matcher) else {
+                continue
+            }
+
+            results.append(FileEntry.from(url: candidateURL))
+
+            if results.count >= maxResults {
+                reachedLimit = true
+                break
+            }
+
+            if let onBatch {
+                let now = Date()
+                if results.count - lastBatchCount >= 25 || now.timeIntervalSince(lastBatchTime) >= 0.12 {
+                    lastBatchCount = results.count
+                    lastBatchTime = now
+                    onBatch(results)
+                }
+            }
+        }
+
+        return InlineDiskSearchSnapshot(entries: results, isSearching: false, reachedLimit: reachedLimit)
     }
 
     // MARK: - Helpers

@@ -187,4 +187,275 @@ struct Phase5SearchAndIntegrationsTests {
         appState.leftPane.activeTab.cursorIndex = 1 // sample.txt
         #expect(appState.quickLookTargetURL() == sample)
     }
+
+    // MARK: - Feed to Listbox (⌥F7)
+
+    @MainActor
+    @Test("Inline disk search finds nested and hidden files even when showHidden is false, supports wildcards, sorting, and marking")
+    func inlineDiskSearchIncludesHiddenAndSupportsMarking() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let subA = root.appendingPathComponent("alpha", isDirectory: true)
+        let hiddenDir = root.appendingPathComponent(".hidden", isDirectory: true)
+        try FileManager.default.createDirectory(at: subA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: hiddenDir, withIntermediateDirectories: true)
+
+        let fileA = subA.appendingPathComponent("note_a.txt")
+        let fileB = hiddenDir.appendingPathComponent("note_b.txt")
+        let dotFile = root.appendingPathComponent(".secret_note")
+        try Data("aaaa".utf8).write(to: fileA)
+        try Data("bbbbbb".utf8).write(to: fileB)
+        try Data("cc".utf8).write(to: dotFile)
+
+        // Direct API check
+        let direct = SpotlightSearchSession.scanDiskFileEntries(in: root, query: "*note*")
+        #expect(!direct.isSearching)
+        #expect(!direct.reachedLimit)
+        #expect(Set(direct.entries.map(\.name)) == Set(["note_a.txt", "note_b.txt", ".secret_note"]))
+
+        // TabState inline search with showHidden == false
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        #expect(!appState.showHidden)
+
+        appState.beginInlineSearchInActivePane()
+        let tab = appState.leftPane.activeTab
+        #expect(tab.isSearchBarVisible)
+        #expect(appState.leftPane.isSearchFieldFocused)
+
+        await tab.runInlineSearchNow(query: "*note*")
+        #expect(tab.hasActiveSearchQuery)
+        #expect(tab.isSearchResultsMode)
+        #expect(tab.displayTitle == "⌕ *note*")
+        #expect(tab.searchResultsState?.isSearching == false)
+        // ".." at index 0 pointing to rootURL, cursor placed on first match at index 1
+        #expect(tab.visibleEntries.first?.isParentLink == true)
+        #expect(tab.visibleEntries.first?.url == root)
+        #expect(tab.visibleEntries.count == 4)
+        #expect(tab.cursorIndex == 1)
+
+        // Sorting works in search results mode
+        tab.setSort(FileSortDescriptor(column: .size, direction: .descending))
+        #expect(tab.visibleEntries[1].name == "note_b.txt")
+
+        // Marking hidden search results updates markedCount and markedTotalBytes even when showHidden == false
+        tab.selectAllVisible()
+        #expect(tab.markedCount == 3)
+        #expect(tab.markedTotalBytes == 12)
+    }
+
+    @MainActor
+    @Test("Option A navigation: ⌘Enter reveals item and enables showHidden, Enter on folder exits and enters, Esc/Backspace exit")
+    func inlineSearchNavigationOptionA() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let hiddenDir = root.appendingPathComponent(".git", isDirectory: true)
+        let normalDir = root.appendingPathComponent("docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: hiddenDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: normalDir, withIntermediateDirectories: true)
+
+        let hiddenConfig = hiddenDir.appendingPathComponent("config")
+        try Data("core".utf8).write(to: hiddenConfig)
+        try Data("ok".utf8).write(to: normalDir.appendingPathComponent("guide.md"))
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+
+        // 1. ⌘Enter on file inside hidden directory auto-enables showHidden and reveals it
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "config")
+        #expect(tab.currentEntry?.url == hiddenConfig)
+        #expect(!appState.showHidden)
+
+        appState.revealCurrentSearchResultInFolder(in: .left)
+        #expect(!tab.isSearchBarVisible)
+        #expect(!tab.hasActiveSearchQuery)
+        #expect(appState.showHidden)
+        #expect(tab.currentURL == hiddenDir)
+        await tab.loadNow(selectingChildURL: hiddenConfig)
+        #expect(tab.currentEntry?.url == hiddenConfig)
+
+        // 2. Enter on folder exits search mode and enters folder
+        tab.currentURL = root
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "docs")
+        #expect(tab.currentEntry?.url == normalDir)
+        appState.activateCurrentItem(in: .left)
+        #expect(!tab.isSearchBarVisible)
+        #expect(tab.currentURL == normalDir)
+
+        // 3. Enter on ".." exits search mode back to rootURL
+        tab.currentURL = root
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "guide")
+        tab.cursorIndex = 0 // ".."
+        appState.activateCurrentItem(in: .left)
+        #expect(!tab.isSearchBarVisible)
+        #expect(tab.currentURL == root)
+
+        // 4. Esc (cancelInlineSearch) and Backspace exit search mode cleanly
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "guide")
+        appState.cancelInlineSearch(in: .left)
+        #expect(!tab.isSearchBarVisible)
+        #expect(tab.currentURL == root)
+
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "guide")
+        #expect(tab.handleBackspace())
+        #expect(!tab.isSearchBarVisible)
+        #expect(tab.currentURL == root)
+    }
+
+    @MainActor
+    @Test("Search mode guards archive search, new item, transfer destination, supports in-place rename and reload pruning")
+    func inlineSearchGuardsAndMutations() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let sub = root.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let f1 = sub.appendingPathComponent("first.txt")
+        let f2 = sub.appendingPathComponent("second.txt")
+        try Data("1".utf8).write(to: f1)
+        try Data("2".utf8).write(to: f2)
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+
+        // Blocked inside archive
+        appState.leftPane.activeTab.archiveLocation = ArchiveLocation(
+            archiveURL: root.appendingPathComponent("a.zip"),
+            innerPath: ""
+        )
+        appState.beginInlineSearchInActivePane()
+        #expect(!appState.leftPane.activeTab.isSearchBarVisible)
+        #expect(appState.toastMessage != nil)
+        appState.leftPane.activeTab.archiveLocation = nil
+
+        // Enter search mode on left pane
+        let leftTab = appState.leftPane.activeTab
+        appState.beginInlineSearchInActivePane()
+        await leftTab.runInlineSearchNow(query: ".txt")
+        #expect(leftTab.visibleEntries.count == 3) // .. + 2 files
+
+        // New item blocked in search mode
+        appState.requestNewItem(isFile: false)
+        #expect(appState.newItemPrompt == nil)
+        #expect(appState.toastMessage != nil)
+
+        // Transfer into search results pane blocked
+        appState.setActivePane(.right)
+        await appState.rightPane.activeTab.loadNow()
+        appState.rightPane.activeTab.cursorIndex = 1 // sub/
+        appState.toastMessage = nil
+        appState.requestTransfer(kind: .copy)
+        #expect(appState.toastMessage == L10n.text("toast.dest_is_search_results"))
+
+        // In-place inline rename stays in search results mode
+        let renamedURL = sub.appendingPathComponent("first_renamed.txt")
+        appState.setActivePane(.left)
+        appState.commitInlineRename(in: .left, originalURL: f1, newName: "first_renamed.txt")
+        #expect(leftTab.hasActiveSearchQuery)
+        #expect(leftTab.visibleEntries.contains { $0.url == renamedURL })
+        #expect(!leftTab.visibleEntries.contains { $0.url == f1 })
+
+        // Reload prunes deleted entries without clearing search mode
+        try FileManager.default.removeItem(at: f2)
+        leftTab.reload(preservingFocus: true)
+        #expect(leftTab.hasActiveSearchQuery)
+        #expect(leftTab.visibleEntries.contains { $0.url == renamedURL })
+        #expect(!leftTab.visibleEntries.contains { $0.url == f2 })
+
+        // Move from subfolder search result to rootURL in opposite pane is allowed (doesn't trip same-directory guard)
+        appState.setActivePane(.left)
+        leftTab.cursorIndex = leftTab.visibleEntries.firstIndex { $0.url == renamedURL }!
+        appState.toastMessage = nil
+        appState.requestTransfer(kind: .move)
+        #expect(appState.toastMessage != L10n.text("toast.same_directory"))
+        try await Task.sleep(for: .milliseconds(150))
+    }
+
+    @Test("ArchiveService.packToZip packs entries from different subdirectories using common ancestor")
+    func packToZipMultipleSubdirectories() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let dirA = root.appendingPathComponent("dirA", isDirectory: true)
+        let dirB = root.appendingPathComponent("dirB", isDirectory: true)
+        try FileManager.default.createDirectory(at: dirA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dirB, withIntermediateDirectories: true)
+
+        let fileA = dirA.appendingPathComponent("one.txt")
+        let fileB = dirB.appendingPathComponent("two.txt")
+        try Data("one".utf8).write(to: fileA)
+        try Data("two".utf8).write(to: fileB)
+
+        let zipURL = root.appendingPathComponent("multi.zip")
+        try await ArchiveService.packToZip(sources: [fileA, fileB], destinationZipURL: zipURL)
+
+        let entries = try ArchiveService.listAllEntries(in: zipURL)
+        #expect(Set(entries.map(\.path)) == Set(["dirA/one.txt", "dirB/two.txt"]))
+    }
+
+    @MainActor
+    @Test("feedSearchPaletteResultsToActivePane closes palette and displays results in active pane")
+    func feedSearchPaletteResults() throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let file = root.appendingPathComponent("report.pdf")
+        try Data("pdf".utf8).write(to: file)
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        appState.isSearchPalettePresented = true
+
+        let item = SearchResultItem(
+            url: file,
+            name: "report.pdf",
+            parentURL: root,
+            relativeDirectory: ".",
+            isDirectory: false,
+            isHidden: false,
+            size: 3
+        )
+        appState.feedSearchPaletteResultsToActivePane(
+            rootURL: root,
+            query: "report",
+            items: [item],
+            reachedLimit: false
+        )
+
+        #expect(!appState.isSearchPalettePresented)
+        let tab = appState.leftPane.activeTab
+        #expect(tab.hasActiveSearchQuery)
+        #expect(tab.displayTitle == "⌕ report")
+        #expect(tab.visibleEntries.count == 2) // .. + report.pdf
+        #expect(tab.cursorIndex == 1)
+        #expect(tab.currentEntry?.url == file)
+    }
 }

@@ -30,7 +30,8 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
 * **Preview, Search & Integrations**:
   * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
   * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
-  * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support.
+  * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support, plus **`Feed to listbox (⌘↵)`** to load results directly into the active pane.
+  * **Feed to Listbox (`⌥F7`)** — bottom inline recursive disk search (always including hidden files) showing results directly in the active pane; `Enter` opens files or enters folders/archives, and `⌘Enter` reveals the item in its parent folder.
 * **Performance, Localization & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, automatic **English / Polish** localization following macOS system & per-app language settings, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
 
 ### Requirements
@@ -120,7 +121,9 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | :--- | :--- |
 | `⌘D` | Bookmarks popover (`Enter` switches to existing tab or opens in current tab; `⌘Enter` forces new tab) |
 | `⌘⇧D` | Add current folder to Bookmarks (if not already bookmarked) |
-| `⌘F` | Search palette (Spotlight / Disk Scan) |
+| `⌘F` | Search palette (Spotlight / Disk Scan; `⌘Enter` feeds results to pane) |
+| `⌥F7` | Feed to Listbox — inline recursive disk search including hidden files directly in the active pane |
+| `⌘Enter` *(in search results)* | Reveal highlighted result in its parent folder (auto-enables `.dotfiles` if hidden) |
 | `⌘.` | Toggle hidden files (`.dotfiles`) |
 | `⌘R` | Refresh active pane |
 | `F3` | QuickLook preview |
@@ -232,7 +235,8 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
 * **Podgląd, wyszukiwanie i integracje**:
   * Natywny **QuickLook (`F3`)** z aktualizacją podglądu na żywo przy ruchu strzałkami `↑` / `↓`.
   * **Terminal (`F12`)** — otwiera bieżący katalog aktywnego panelu w `Terminal.app`.
-  * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`.
+  * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`, a także przycisk **`Do panelu (⌘↵)`** przenoszący wyniki do aktywnego panelu.
+  * **Feed to Listbox (`⌥F7`)** — dolny pasek wyszukiwania rekurencyjnego (zawsze z plikami ukrytymi) prezentujący wyniki bezpośrednio w aktywnym panelu; `Enter` otwiera plik lub wchodzi do katalogu/archiwum, a `⌘Enter` pokazuje plik w jego folderze nadrzędnym.
 * **Wydajność, lokalizacja i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, automatyczna lokalizacja **Polski / Angielski** zgodna z językiem systemu macOS (również per aplikacja), dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
 
 ### Wymagania
@@ -322,7 +326,9 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 | :--- | :--- |
 | `⌘D` | Popover Ulubionych (`Enter` przełącza istniejącą kartę lub otwiera w bieżącej; `⌘Enter` wymusza nową kartę) |
 | `⌘⇧D` | Dodaj bieżący katalog do Ulubionych (jeżeli jeszcze nie istnieje na liście) |
-| `⌘F` | Paleta wyszukiwania (Spotlight / Skanowanie dysku) |
+| `⌘F` | Paleta wyszukiwania (Spotlight / Skanowanie dysku; `⌘Enter` przenosi wyniki do panelu) |
+| `⌥F7` | Feed to Listbox — wyszukiwanie rekurencyjne z ukrytymi plikami bezpośrednio w aktywnym panelu |
+| `⌘Enter` *(w wynikach wyszukiwania)* | Pokaż zaznaczony wynik w folderze nadrzędnym (włącza `.dotfiles` dla ukrytych) |
 | `⌘.` | Przełącznik widoczności plików ukrytych (`.dotfiles`) |
 | `⌘R` | Odświeżenie aktywnego panelu |
 | `F3` | Podgląd QuickLook |

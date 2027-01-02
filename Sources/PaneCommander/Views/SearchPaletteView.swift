@@ -48,6 +48,9 @@ struct SearchPaletteView: View {
                             let idx = min(max(0, cursorIndex), items.count - 1)
                             appState.revealSearchResult(items[idx])
                         },
+                        onFeedToListbox: {
+                            feedCurrentResultsToPane()
+                        },
                         onClose: {
                             appState.closeSearchPalette()
                         }
@@ -106,7 +109,7 @@ struct SearchPaletteView: View {
                             .controlSize(.mini)
                     }
 
-                    Text(L10n.format("search.scope", rootTab.displayTitle))
+                    Text(L10n.format("search.scope", rootTab.hasActiveSearchQuery ? BookmarkFormatting.defaultLabel(for: rootURL) : rootTab.displayTitle))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -185,6 +188,23 @@ struct SearchPaletteView: View {
                 }
 
                 Spacer()
+
+                if !items.isEmpty {
+                    Button {
+                        feedCurrentResultsToPane()
+                    } label: {
+                        Text(L10n.text("search.palette.feed_button"))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.14))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 Text(L10n.text("search.footer.hints"))
                     .font(.system(size: 10.5))
@@ -272,6 +292,19 @@ struct SearchPaletteView: View {
         return IconProvider.shared.icon(for: entry)
     }
 
+    private func feedCurrentResultsToPane() {
+        let items = snapshot.items
+        guard !items.isEmpty else { return }
+        debounceTask?.cancel()
+        session.cancel()
+        appState.feedSearchPaletteResultsToActivePane(
+            rootURL: rootURL,
+            query: query.trimmingCharacters(in: .whitespacesAndNewlines),
+            items: items,
+            reachedLimit: snapshot.reachedLimit
+        )
+    }
+
     private func scheduleSearch() {
         debounceTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -314,6 +347,7 @@ private struct SearchPaletteField: NSViewRepresentable {
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
     let onSubmit: () -> Void
+    let onFeedToListbox: () -> Void
     let onClose: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -332,6 +366,9 @@ private struct SearchPaletteField: NSViewRepresentable {
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = context.coordinator
+        field.onCommandEnter = { [weak coordinator = context.coordinator] in
+            coordinator?.parent.onFeedToListbox()
+        }
         return field
     }
 
@@ -374,7 +411,11 @@ private struct SearchPaletteField: NSViewRepresentable {
                 parent.onMoveDown()
                 return true
             case #selector(NSResponder.insertNewline(_:)):
-                parent.onSubmit()
+                if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
+                    parent.onFeedToListbox()
+                } else {
+                    parent.onSubmit()
+                }
                 return true
             case #selector(NSResponder.cancelOperation(_:)):
                 parent.onClose()
@@ -387,9 +428,20 @@ private struct SearchPaletteField: NSViewRepresentable {
 }
 
 private final class SearchFocusableTextField: NSTextField {
+    var onCommandEnter: (() -> Void)?
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         requestFocus()
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if mods == .command && (event.keyCode == 36 || event.keyCode == 76) {
+            onCommandEnter?()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 
     func requestFocus() {

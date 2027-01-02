@@ -479,7 +479,7 @@ enum ArchiveService {
     static func packToZip(sources: [URL], destinationZipURL: URL) async throws {
         let fm = FileManager.default
         let standardizedSources = sources.map(\.standardizedFileURL)
-        guard let first = standardizedSources.first else {
+        guard !standardizedSources.isEmpty else {
             throw ArchiveError.emptySelection
         }
 
@@ -487,8 +487,29 @@ enum ArchiveService {
         let destParent = destURL.deletingLastPathComponent()
         try fm.createDirectory(at: destParent, withIntermediateDirectories: true)
 
-        let baseDir = first.deletingLastPathComponent().standardizedFileURL
-        let relativeNames = standardizedSources.map(\.lastPathComponent)
+        let parentComponentsList = standardizedSources.map {
+            $0.deletingLastPathComponent().standardizedFileURL.pathComponents
+        }
+        var commonComponents = parentComponentsList[0]
+        for components in parentComponentsList.dropFirst() {
+            let limit = min(commonComponents.count, components.count)
+            var matched = 0
+            while matched < limit && commonComponents[matched] == components[matched] {
+                matched += 1
+            }
+            commonComponents = Array(commonComponents.prefix(matched))
+        }
+        let baseDir = (commonComponents.isEmpty ? URL(fileURLWithPath: "/", isDirectory: true) : NSURL.fileURL(withPathComponents: commonComponents)!)
+            .standardizedFileURL
+        let basePath = baseDir.path
+        let basePrefix = basePath == "/" ? "/" : basePath + "/"
+        let relativeNames = standardizedSources.map { source -> String in
+            let path = source.path
+            if path.hasPrefix(basePrefix) {
+                return String(path.dropFirst(basePrefix.count))
+            }
+            return source.lastPathComponent
+        }
         let tempZipURL = destParent
             .appendingPathComponent(".panecommander-\(UUID().uuidString).zip")
             .standardizedFileURL

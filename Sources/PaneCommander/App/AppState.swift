@@ -14,6 +14,14 @@ enum PaneSide: String, Sendable, CaseIterable {
     }
 }
 
+struct SearchResultsState: Equatable, Sendable {
+    let rootURL: URL
+    var query: String
+    var isSearching: Bool
+    var reachedLimit: Bool
+    var maxResults: Int
+}
+
 @MainActor
 @Observable
 final class TabState: Identifiable {
@@ -34,9 +42,26 @@ final class TabState: Identifiable {
     var markedURLs: Set<URL> = []
     var quickFilter: String = ""
     var archiveLocation: ArchiveLocation?
+    var searchResultsState: SearchResultsState?
+    var searchBarFocusToken: UInt64 = 0
 
     var isInsideArchive: Bool {
         archiveLocation != nil
+    }
+
+    var isSearchBarVisible: Bool {
+        searchResultsState != nil
+    }
+
+    var hasActiveSearchQuery: Bool {
+        guard let q = searchResultsState?.query.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return false
+        }
+        return !q.isEmpty
+    }
+
+    var isSearchResultsMode: Bool {
+        hasActiveSearchQuery
     }
 
     @ObservationIgnored
@@ -53,6 +78,14 @@ final class TabState: Identifiable {
     private var watcherReloadTask: Task<Void, Never>?
     @ObservationIgnored
     private var loadGeneration: UInt64 = 0
+    @ObservationIgnored
+    private var inlineSearchTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var inlineSearchDebounceTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var inlineSearchGeneration: UInt64 = 0
+    @ObservationIgnored
+    private var savedPreSearchEntries: [FileEntry]?
 
     init(
         id: UUID = UUID(),
@@ -76,6 +109,12 @@ final class TabState: Identifiable {
     }
 
     var displayTitle: String {
+        if let search = searchResultsState {
+            let trimmed = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return "⌕ \(trimmed)"
+            }
+        }
         if let archiveLocation {
             return archiveLocation.displayTitle
         }
@@ -102,10 +141,10 @@ final class TabState: Identifiable {
             markedTotalBytes = 0
             return
         }
-        let showHidden = showHiddenProvider()
+        let includeHidden = hasActiveSearchQuery || showHiddenProvider()
         var count = 0
         var total: Int64 = 0
-        for entry in rawEntries where showHidden || !entry.isHidden {
+        for entry in rawEntries where includeHidden || !entry.isHidden {
             if markedURLs.contains(entry.url) {
                 count += 1
                 total += entry.size ?? 0
@@ -133,14 +172,29 @@ final class TabState: Identifiable {
         loadTask = nil
         watcherReloadTask?.cancel()
         watcherReloadTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        savedPreSearchEntries = nil
         watcher?.stop()
     }
 
     func navigate(to url: URL, selectingChildURL: URL? = nil) {
         let targetURL = url.standardizedFileURL
         let wasInsideArchive = archiveLocation != nil
+        let wasInSearchMode = searchResultsState != nil
         archiveLocation = nil
-        let changedDirectory = targetURL != currentURL || wasInsideArchive
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        savedPreSearchEntries = nil
+        let changedDirectory = targetURL != currentURL || wasInsideArchive || wasInSearchMode
         if changedDirectory {
             clearMarks()
             quickFilter = ""
@@ -168,6 +222,13 @@ final class TabState: Identifiable {
 
     func enterArchive(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        savedPreSearchEntries = nil
         archiveLocation = targetLocation
         currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
         clearMarks()
@@ -192,6 +253,13 @@ final class TabState: Identifiable {
 
     func loadArchiveNow(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) async {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        savedPreSearchEntries = nil
         archiveLocation = targetLocation
         currentURL = targetLocation.archiveURL.deletingLastPathComponent().standardizedFileURL
         clearMarks()
@@ -243,6 +311,15 @@ final class TabState: Identifiable {
     }
 
     func reload(preservingFocus: Bool = true) {
+        if hasActiveSearchQuery {
+            let fm = FileManager.default
+            rawEntries = rawEntries.filter { fm.fileExists(atPath: $0.url.path) }
+            let remaining = Set(rawEntries.map { $0.url.standardizedFileURL })
+            markedURLs.formIntersection(remaining)
+            recomputeVisibleEntries(preservingCurrentFocus: preservingFocus)
+            return
+        }
+
         if let archiveLocation {
             let focusName = preservingFocus ? currentEntry?.name : nil
             loadTask?.cancel()
@@ -293,7 +370,7 @@ final class TabState: Identifiable {
     }
 
     private func reloadFromWatcher() {
-        guard !isLoading, !isInsideArchive else { return }
+        guard !isLoading, !isInsideArchive, !hasActiveSearchQuery else { return }
         watcherReloadTask?.cancel()
         let generation = loadGeneration
         let targetURL = currentURL
@@ -371,14 +448,15 @@ final class TabState: Identifiable {
             : nil
         let targetFocusURL = preferredFocusURL?.standardizedFileURL ?? previousFocusURL
 
-        let showHidden = showHiddenProvider()
-        let trimmedFilter = quickFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let inSearchMode = hasActiveSearchQuery
+        let includeHidden = inSearchMode || showHiddenProvider()
+        let trimmedFilter = inSearchMode ? "" : quickFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
         var unfilteredCount = 0
         var filtered: [FileEntry] = []
         filtered.reserveCapacity(rawEntries.count)
         for entry in rawEntries {
-            guard showHidden || !entry.isHidden else { continue }
+            guard includeHidden || !entry.isHidden else { continue }
             unfilteredCount += 1
             if trimmedFilter.isEmpty || entry.name.lowercased().contains(trimmedFilter) {
                 filtered.append(entry)
@@ -388,7 +466,10 @@ final class TabState: Identifiable {
         let sorted = FileSortDescriptor.sort(filtered, by: sortDescriptor)
 
         var result: [FileEntry] = []
-        if let archiveLocation {
+        if inSearchMode, let searchRoot = searchResultsState?.rootURL {
+            result.reserveCapacity(sorted.count + 1)
+            result.append(FileEntry.parentLink(to: searchRoot))
+        } else if let archiveLocation {
             let parentTarget = archiveLocation.parentLocation.map { loc in
                 loc.innerPath.isEmpty ? loc.archiveURL : loc.archiveURL.appendingPathComponent(loc.innerPath)
             } ?? archiveLocation.archiveURL.deletingLastPathComponent()
@@ -422,7 +503,7 @@ final class TabState: Identifiable {
         } else {
             cursorIndex = max(0, min(cursorIndex, result.count - 1))
             if preferredFocusURL == nil && !preservingCurrentFocus {
-                cursorIndex = 0
+                cursorIndex = (inSearchMode && result.count > 1) ? 1 : 0
             }
         }
     }
@@ -500,8 +581,221 @@ final class TabState: Identifiable {
         }
     }
 
+    // MARK: - Inline Search (Feed to Listbox)
+
+    func beginInlineSearch() {
+        guard !isInsideArchive else { return }
+        quickFilter = ""
+        if searchResultsState == nil {
+            searchResultsState = SearchResultsState(
+                rootURL: currentURL.standardizedFileURL,
+                query: "",
+                isSearching: false,
+                reachedLimit: false,
+                maxResults: SpotlightSearchSession.defaultInlineMaxResults
+            )
+        }
+        searchBarFocusToken &+= 1
+    }
+
+    func updateInlineSearchQuery(_ rawQuery: String, immediate: Bool = false) {
+        if searchResultsState == nil {
+            searchResultsState = SearchResultsState(
+                rootURL: currentURL.standardizedFileURL,
+                query: rawQuery,
+                isSearching: false,
+                reachedLimit: false,
+                maxResults: SpotlightSearchSession.defaultInlineMaxResults
+            )
+        } else {
+            searchResultsState?.query = rawQuery
+        }
+
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchGeneration &+= 1
+
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchResultsState?.isSearching = false
+            searchResultsState?.reachedLimit = false
+            clearMarks()
+            if let saved = savedPreSearchEntries {
+                rawEntries = saved
+                savedPreSearchEntries = nil
+            }
+            recomputeVisibleEntries(preservingCurrentFocus: false)
+            return
+        }
+
+        if savedPreSearchEntries == nil {
+            savedPreSearchEntries = rawEntries
+        }
+        searchResultsState?.isSearching = true
+        searchResultsState?.reachedLimit = false
+
+        if immediate {
+            inlineSearchTask = Task { [weak self] in
+                await self?.runInlineSearchNow(query: trimmed)
+            }
+        } else {
+            inlineSearchDebounceTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(for: .milliseconds(140))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                await self.runInlineSearchNow(query: trimmed)
+            }
+        }
+    }
+
+    func runInlineSearchNow(query rawQuery: String) async {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if searchResultsState == nil {
+            searchResultsState = SearchResultsState(
+                rootURL: currentURL.standardizedFileURL,
+                query: rawQuery,
+                isSearching: true,
+                reachedLimit: false,
+                maxResults: SpotlightSearchSession.defaultInlineMaxResults
+            )
+        }
+        if savedPreSearchEntries == nil {
+            savedPreSearchEntries = rawEntries
+        }
+
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchGeneration &+= 1
+        let gen = inlineSearchGeneration
+
+        searchResultsState?.query = rawQuery
+        searchResultsState?.isSearching = true
+        searchResultsState?.reachedLimit = false
+        watcher?.stop()
+        clearMarks()
+
+        let rootURL = searchResultsState!.rootURL
+        let maxResults = searchResultsState!.maxResults
+
+        let onBatch: @Sendable ([FileEntry]) -> Void = { [weak self] partialEntries in
+            guard let self else { return }
+            Task { @MainActor in
+                guard self.inlineSearchGeneration == gen else { return }
+                self.rawEntries = partialEntries
+                self.recomputeVisibleEntries(preservingCurrentFocus: self.cursorIndex > 0)
+            }
+        }
+
+        let task = Task.detached(priority: .userInitiated) {
+            SpotlightSearchSession.scanDiskFileEntries(
+                in: rootURL,
+                query: trimmed,
+                maxResults: maxResults,
+                onBatch: onBatch
+            )
+        }
+        inlineSearchTask = Task { _ = await task.value }
+
+        let snapshot = await task.value
+        guard !Task.isCancelled, inlineSearchGeneration == gen else { return }
+        inlineSearchTask = nil
+        rawEntries = snapshot.entries
+        searchResultsState?.isSearching = false
+        searchResultsState?.reachedLimit = snapshot.reachedLimit
+        recomputeVisibleEntries(preservingCurrentFocus: cursorIndex > 0)
+    }
+
+    func refreshInlineSearch() {
+        guard let query = searchResultsState?.query.trimmingCharacters(in: .whitespacesAndNewlines),
+              !query.isEmpty else {
+            reload(preservingFocus: true)
+            return
+        }
+        updateInlineSearchQuery(query, immediate: true)
+    }
+
+    func applyExternalSearchResults(
+        rootURL: URL,
+        query: String,
+        entries: [FileEntry],
+        reachedLimit: Bool
+    ) {
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchGeneration &+= 1
+        watcher?.stop()
+
+        if savedPreSearchEntries == nil && !hasActiveSearchQuery {
+            savedPreSearchEntries = rawEntries
+        }
+        let standardizedRoot = rootURL.standardizedFileURL
+        archiveLocation = nil
+        quickFilter = ""
+        clearMarks()
+        errorMessage = nil
+        isLoading = false
+        currentURL = standardizedRoot
+        searchResultsState = SearchResultsState(
+            rootURL: standardizedRoot,
+            query: query,
+            isSearching: false,
+            reachedLimit: reachedLimit,
+            maxResults: max(entries.count, SpotlightSearchSession.defaultMaxResults)
+        )
+        rawEntries = entries
+        recomputeVisibleEntries(preservingCurrentFocus: false)
+    }
+
+    func exitSearchResults(selectingChildURL: URL? = nil, autoLoad: Bool = true) {
+        guard let rootURL = searchResultsState?.rootURL else { return }
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        clearMarks()
+        quickFilter = ""
+
+        if autoLoad {
+            savedPreSearchEntries = nil
+            navigate(to: rootURL, selectingChildURL: selectingChildURL)
+        } else {
+            rawEntries = savedPreSearchEntries ?? []
+            savedPreSearchEntries = nil
+            currentURL = rootURL
+            recomputeVisibleEntries(preferredFocusURL: selectingChildURL, preservingCurrentFocus: false)
+        }
+    }
+
+    func clearSearchStateOnly() {
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchTask?.cancel()
+        inlineSearchTask = nil
+        inlineSearchGeneration &+= 1
+        searchResultsState = nil
+        savedPreSearchEntries = nil
+        clearMarks()
+        quickFilter = ""
+    }
+
     @discardableResult
     func navigateToParent() -> Bool {
+        if searchResultsState != nil {
+            exitSearchResults(autoLoad: true)
+            return true
+        }
         if let archiveLocation {
             if let parentLoc = archiveLocation.parentLocation {
                 enterArchive(
@@ -526,6 +820,12 @@ final class TabState: Identifiable {
     }
 
     func navigateToParentNow() async -> Bool {
+        if let rootURL = searchResultsState?.rootURL {
+            clearSearchStateOnly()
+            currentURL = rootURL
+            await loadNow()
+            return true
+        }
         if let archiveLocation {
             if let parentLoc = archiveLocation.parentLocation {
                 await loadArchiveNow(
@@ -575,6 +875,7 @@ final class PaneState {
     var pathDraft: String = ""
     var pathValidationError: String?
     var renamingURL: URL?
+    var isSearchFieldFocused: Bool = false
     var focusRequestID: UInt64 = 0
 
     init(side: PaneSide, initialTab: TabState) {
@@ -593,6 +894,7 @@ final class PaneState {
     func selectTab(at index: Int) {
         guard index >= 0, index < tabs.count else { return }
         cancelEditingPath(focusTable: false)
+        isSearchFieldFocused = false
         activeTabIndex = index
         requestTableFocus()
     }
@@ -628,6 +930,7 @@ final class PaneState {
         newTab.onNavigate = onNavigate
         tabs.append(newTab)
         cancelEditingPath(focusTable: false)
+        isSearchFieldFocused = false
         activeTabIndex = tabs.count - 1
         if autoLoad {
             newTab.navigate(to: targetURL)
@@ -651,12 +954,14 @@ final class PaneState {
         }
         if closingActive {
             cancelEditingPath(focusTable: false)
+            isSearchFieldFocused = false
         }
         requestTableFocus()
         return true
     }
 
     func beginEditingPath() {
+        isSearchFieldFocused = false
         pathDraft = activeTab.currentURL.path
         pathValidationError = nil
         isEditingPath = true
@@ -674,6 +979,7 @@ final class PaneState {
         guard let entry = activeTab.currentEntry, !entry.isParentLink else {
             return
         }
+        isSearchFieldFocused = false
         cancelEditingPath(focusTable: false)
         renamingURL = entry.url.standardizedFileURL
     }
@@ -929,6 +1235,7 @@ final class AppState {
         if current.isEditingPath {
             current.cancelEditingPath(focusTable: false)
         }
+        current.isSearchFieldFocused = false
         activePane = activePane.opposite
         pane(activePane).requestTableFocus()
         syncQuickLookIfVisible()
@@ -1346,6 +1653,11 @@ final class AppState {
             return
         }
 
+        if dstTab.hasActiveSearchQuery {
+            showToast(L10n.text("toast.dest_is_search_results"))
+            return
+        }
+
         // Copying from inside an archive extracts selected entries directly to the opposite pane.
         if let archiveLoc = srcTab.archiveLocation {
             if kind == .move {
@@ -1384,9 +1696,14 @@ final class AppState {
             return
         }
 
-        if kind == .move && srcTab.currentURL.standardizedFileURL == dstURL {
-            showToast(L10n.text("toast.same_directory"))
-            return
+        if kind == .move {
+            let isSameDir = srcTab.hasActiveSearchQuery
+                ? targets.allSatisfy { $0.url.deletingLastPathComponent().standardizedFileURL == dstURL }
+                : (srcTab.currentURL.standardizedFileURL == dstURL)
+            if isSameDir {
+                showToast(L10n.text("toast.same_directory"))
+                return
+            }
         }
 
         let sourceURLs = targets.map(\.url)
@@ -1470,6 +1787,10 @@ final class AppState {
             showToast(L10n.format("toast.archive_read_only", archiveLoc.format.badgeLabel))
             return
         }
+        if tab.hasActiveSearchQuery {
+            showToast(L10n.text("toast.new_item_not_in_search"))
+            return
+        }
         let dirURL = tab.currentURL.standardizedFileURL
         newItemPrompt = NewItemPrompt(directoryURL: dirURL, isFile: isFile, paneSide: side)
     }
@@ -1523,11 +1844,19 @@ final class AppState {
             let renamedURL = try FileOperationHelpers.renameItem(at: originalURL, to: trimmed)
             let tab = targetPane.activeTab
             let stdOld = originalURL.standardizedFileURL
+            let stdNew = renamedURL.standardizedFileURL
             if tab.markedURLs.remove(stdOld) != nil {
-                tab.markedURLs.insert(renamedURL.standardizedFileURL)
+                tab.markedURLs.insert(stdNew)
                 tab.recomputeMarkMetrics()
             }
-            tab.navigate(to: tab.currentURL, selectingChildURL: renamedURL)
+            if tab.hasActiveSearchQuery {
+                if let idx = tab.rawEntries.firstIndex(where: { $0.url.standardizedFileURL == stdOld }) {
+                    tab.rawEntries[idx] = FileEntry.from(url: stdNew)
+                }
+                tab.recomputeVisibleEntries(preferredFocusURL: stdNew, preservingCurrentFocus: false)
+            } else {
+                tab.navigate(to: tab.currentURL, selectingChildURL: renamedURL)
+            }
             showToast(L10n.format("toast.renamed", renamedURL.lastPathComponent))
         } catch {
             showToast(L10n.format("toast.rename_error", error.localizedDescription))
@@ -1565,12 +1894,16 @@ final class AppState {
         }
 
         let dstTab = pane(srcSide.opposite).activeTab
-        let oppositeDir = dstTab.isInsideArchive ? srcTab.currentURL : dstTab.currentURL
+        let oppositeDir = (dstTab.isInsideArchive || dstTab.hasActiveSearchQuery) ? srcTab.currentURL : dstTab.currentURL
         let defaultName: String
         if targets.count == 1 {
             let item = targets[0]
             let stem = item.isDirectory ? item.name : item.url.deletingPathExtension().lastPathComponent
             defaultName = "\(stem.isEmpty ? item.name : stem).zip"
+        } else if srcTab.hasActiveSearchQuery {
+            let rootName = srcTab.searchResultsState?.rootURL.lastPathComponent ?? ""
+            let safeRoot = (rootName.isEmpty || rootName == "/") ? "archive" : rootName
+            defaultName = "\(safeRoot).zip"
         } else {
             defaultName = "\(srcTab.displayTitle == "~" ? "archive" : srcTab.displayTitle).zip"
         }
@@ -1636,7 +1969,7 @@ final class AppState {
         }
 
         let dstTab = pane(srcSide.opposite).activeTab
-        let destDir = dstTab.isInsideArchive ? srcTab.currentURL : dstTab.currentURL
+        let destDir = (dstTab.isInsideArchive || dstTab.hasActiveSearchQuery) ? srcTab.currentURL : dstTab.currentURL
         let stem = ArchiveFormat.archiveStem(for: entry.url)
         unpackArchivePrompt = UnpackArchivePrompt(
             archiveURL: entry.url.standardizedFileURL,
@@ -1795,6 +2128,91 @@ final class AppState {
         targetPane.requestTableFocus()
     }
 
+    // MARK: - Inline Search / Feed to Listbox (⌥F7)
+
+    func beginInlineSearchInActivePane() {
+        let targetPane = pane(activePane)
+        let tab = targetPane.activeTab
+        if tab.isInsideArchive {
+            showToast(L10n.text("toast.search_not_in_archive"))
+            return
+        }
+        if targetPane.isEditingPath {
+            targetPane.cancelEditingPath(focusTable: false)
+        }
+        if targetPane.renamingURL != nil {
+            targetPane.cancelInlineRename(focusTable: false)
+        }
+        tab.beginInlineSearch()
+        targetPane.isSearchFieldFocused = true
+    }
+
+    func focusSearchResultsList(in side: PaneSide) {
+        setActivePane(side)
+        let targetPane = pane(side)
+        let tab = targetPane.activeTab
+        targetPane.isSearchFieldFocused = false
+        if tab.cursorIndex == 0 && tab.visibleEntries.count > 1 {
+            tab.cursorIndex = 1
+        }
+        targetPane.requestTableFocus()
+    }
+
+    func cancelInlineSearch(in side: PaneSide) {
+        setActivePane(side)
+        let targetPane = pane(side)
+        targetPane.isSearchFieldFocused = false
+        targetPane.activeTab.exitSearchResults(autoLoad: autoLoadTabs)
+        targetPane.requestTableFocus()
+    }
+
+    func revealCurrentSearchResultInFolder(in side: PaneSide) {
+        setActivePane(side)
+        let targetPane = pane(side)
+        let tab = targetPane.activeTab
+        guard tab.hasActiveSearchQuery,
+              let entry = tab.currentEntry,
+              !entry.isParentLink else {
+            return
+        }
+        let itemURL = entry.url.standardizedFileURL
+        let parentURL = itemURL.deletingLastPathComponent().standardizedFileURL
+        let rootURL = tab.searchResultsState?.rootURL ?? parentURL
+        let relDir = SpotlightSearchSession.relativeDirectoryPath(of: parentURL, relativeTo: rootURL)
+        let hasHiddenAncestor = relDir.split(separator: "/").contains { $0.hasPrefix(".") }
+        if (entry.isHidden || hasHiddenAncestor) && !showHidden {
+            toggleShowHidden()
+        }
+        targetPane.isSearchFieldFocused = false
+        if autoLoadTabs {
+            tab.navigate(to: parentURL, selectingChildURL: itemURL)
+        } else {
+            tab.clearSearchStateOnly()
+            tab.currentURL = parentURL
+            tab.recomputeVisibleEntries(preferredFocusURL: itemURL)
+        }
+        targetPane.requestTableFocus()
+    }
+
+    func feedSearchPaletteResultsToActivePane(
+        rootURL: URL,
+        query: String,
+        items: [SearchResultItem],
+        reachedLimit: Bool
+    ) {
+        isSearchPalettePresented = false
+        let entries = items.map { FileEntry.from(url: $0.url) }
+        let targetPane = pane(activePane)
+        targetPane.isSearchFieldFocused = false
+        targetPane.activeTab.applyExternalSearchResults(
+            rootURL: rootURL,
+            query: query,
+            entries: entries,
+            reachedLimit: reachedLimit
+        )
+        targetPane.requestTableFocus()
+    }
+
     // MARK: - View & Navigation
 
     func toggleShowHidden() {
@@ -1808,7 +2226,12 @@ final class AppState {
     }
 
     func refreshActivePane() {
-        pane(activePane).activeTab.reload(preservingFocus: true)
+        let tab = pane(activePane).activeTab
+        if tab.hasActiveSearchQuery {
+            tab.refreshInlineSearch()
+        } else {
+            tab.reload(preservingFocus: true)
+        }
     }
 
     func handleBackspaceInActivePane() {
@@ -1819,6 +2242,21 @@ final class AppState {
         setActivePane(side)
         let tab = pane(side).activeTab
         guard let entry = tab.currentEntry else { return }
+
+        if tab.hasActiveSearchQuery {
+            if entry.isParentLink {
+                cancelInlineSearch(in: side)
+            } else if entry.isArchive {
+                pane(side).isSearchFieldFocused = false
+                tab.enterArchive(at: entry.url)
+            } else if entry.isDirectory {
+                pane(side).isSearchFieldFocused = false
+                tab.navigate(to: entry.url)
+            } else {
+                NSWorkspace.shared.open(entry.url)
+            }
+            return
+        }
 
         if entry.isParentLink {
             tab.navigateToParent()
