@@ -653,8 +653,10 @@ final class TabState: Identifiable {
         recomputeVisibleEntries(preservingCurrentFocus: false)
 
         if immediate {
-            inlineSearchRunnerTask = Task { [weak self] in
-                await self?.runInlineSearchNow(query: trimmed)
+            inlineSearchRunnerTask = Task { @MainActor [weak self] in
+                guard !Task.isCancelled, let self else { return }
+                self.inlineSearchRunnerTask = nil
+                await self.runInlineSearchNow(query: trimmed)
             }
         } else {
             inlineSearchDebounceTask = Task { @MainActor [weak self] in
@@ -664,6 +666,7 @@ final class TabState: Identifiable {
                     return
                 }
                 guard !Task.isCancelled, let self else { return }
+                self.inlineSearchDebounceTask = nil
                 await self.runInlineSearchNow(query: trimmed)
             }
         }

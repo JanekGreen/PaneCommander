@@ -9,7 +9,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS (Apple Sil
 * **Platforma:** macOS 15+ (Apple Silicon native, `arm64`).
 * **Technologia:** natywny **Swift + SwiftUI**, z wykorzystaniem komponentów **AppKit** tam, gdzie ma to kluczowe znaczenie dla wydajności lub natywności (`NSTableView` do list plików 120 Hz, `QLPreviewPanel` do QuickLook, `NSMetadataQuery` do Spotlight).
 * **Filozofia UI:** natywny minimalizm macOS — brak paska bocznego (sidebara), brak zbędnych ikon i przeładowanych pasków narzędzi, subtelna typografia systemowa (`SF Pro` + `SF Mono` / `tabular-nums` dla rozmiarów i dat), pełne wsparcie dla systemowego trybu jasnego i ciemnego.
-* **Klawiszologia:** układ inspirowany Total Commanderem (`Tab`, `Spacja`, `F3`, `F5`, `⌥F5`, `F6`, `F7`, `F8`, `⌥F9`, `F12`) połączony z naturalnymi skrótami macOS (`⌘D`, `⌘F`, `⌘.`, `⌘L`, `⌘T`, `⌘W`).
+* **Klawiszologia:** układ inspirowany Total Commanderem (`Tab`, `Spacja`, `F1`, `F3`, `F5`, `⌥F5`, `F6`, `F7`, `⌥F7`, `F8`, `⌥F9`, `F12`) połączony z naturalnymi skrótami macOS (`⌘D`, `⌘F`, `⌘.`, `⌘L`, `⌘T`, `⌘W`, `⌘A`, `⌘=`).
 
 ---
 
@@ -30,7 +30,7 @@ Minimalistyczny, zintegrowany z kontrolkami okna macOS:
 * Wyraźne wizualne rozróżnienie **aktywnego panelu** (subtelna górna linia akcentu + aktywny fokus wiersza w kolorze systemowym `accentColor`) i **nieaktywnego panelu** (przygaszone tło zaznaczenia, jak w natywnym `NSTableView`).
 * Każdy panel zawiera niezależnie:
   1. **Pasek zakładek (Tabs):** wiele kart na panel, przycisk `+` (`⌘T`), zamykanie `×` (`⌘W`).
-  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum wyświetla subtelny badge (`ZIP` / `RAR` / `7Z` / `TAR.GZ`).
+  2. **Edytowalny pasek ścieżki (Breadcrumbs):** klikalne segmenty nawigujące do wybranego katalogu; kliknięcie wolnego miejsca, ikony edycji lub `⌘L` przełącza pasek w edytowalne pole tekstowe z zatwierdzaniem `Enter` i anulowaniem `Esc`. Wewnątrz archiwum wyświetla subtelny badge (`ZIP` / `RAR` / `7Z` / `TAR.GZ`), a w trybie wyników wyszukiwania badge `WYNIKI` (`SEARCH`).
   3. **Lista plików (Tabela):**
      * 5 kolumn widocznych domyślnie w MVP:
        1. `Nazwa` (ikona systemowa + nazwa pliku/katalogu)
@@ -45,7 +45,7 @@ Minimalistyczny, zintegrowany z kontrolkami okna macOS:
 ### 2.3. Dolny pasek klawiszy funkcyjnych
 Dyskretny, natywnie ostylowany pasek skrótów (klikalny myszką i sterowany klawiaturą):
 * `F3` Podgląd · `F5` Kopiuj · `F6` Przenieś · `F7` Nowy folder · `F8` Usuń (`⇧F8` Usuń trwale) · `F12` Terminal
-* Przy przytrzymaniu klawisza `Shift` etykieta `F8` może dynamicznie przełączać się na `Usuń trwale`.
+* Przy przytrzymaniu klawisza `Shift` etykiety dynamicznie przełączają się na `⇧F6` Zmień nazwę, `⇧F7` Nowy plik i `⇧F8` Usuń trwale; przy przytrzymaniu `Option` — na `⌥F5` Spakuj ZIP, `⌥F7` Szukaj w panelu i `⌥F9` Rozpakuj.
 
 ---
 
@@ -116,7 +116,7 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
   * **Tryb alternatywny (przełącznik w palecie):** **Skanowanie dysku (`FileManager.enumerator`)** — dla plików ukrytych i katalogów nieindeksowanych przez Spotlight (np. `.git`, `node_modules`).
   * Wybór wyniku (`Enter`) przenosi aktywny panel bezpośrednio do katalogu i ustawia kursor na znalezionym pliku, a przycisk **`Do panelu ⌘↵`** (`⌘Enter`) przenosi wyniki do listy w aktywnym panelu.
 * **`⌥F7` Szukaj w panelu (*Feed to listbox*):**
-  * Dolny pasek wyszukiwania (analogiczny do szybkiego filtra) uruchamiający rekurencyjne skanowanie dysku **zawsze z plikami i folderami ukrytymi** oraz prezentujący wyniki bezpośrednio w aktywnym panelu w **jednej kolumnie `Ścieżka`** (ikona + ścieżka względna względem katalogu startowego, z przygaszonym prefiksem katalogu, sortowaniem po ścieżce, badge'em `WYNIKI` w breadcrumbs i wierszem `..` wracającym do katalogu startowego).
+  * Dolny pasek wyszukiwania (analogiczny do szybkiego filtra) uruchamiający rekurencyjne skanowanie dysku **zawsze z plikami i folderami ukrytymi** oraz prezentujący wyniki bezpośrednio w aktywnym panelu w **jednej kolumnie `Ścieżka`** (ikona + ścieżka względna względem katalogu startowego, z przygaszonym prefiksem katalogu, skracaniem długich ścieżek w środku, tooltipem z pełną ścieżką na dysku po najechaniu myszką, normalizacją Unicode NFC/NFD dla polskich znaków, sortowaniem po ścieżce, badge'em `WYNIKI` w breadcrumbs i wierszem `..` wracającym do katalogu startowego).
   * `Enter` (Opcja A) otwiera zwykły plik lub wychodzi z wyników i wchodzi do katalogu/archiwum; **`⌘Enter`** przechodzi do katalogu nadrzędnego pliku i zaznacza go kursorem (włączając `.dotfiles`, jeśli plik lub jego ścieżka są ukryte).
   * Na wynikach działają standardowe operacje (`Spacja`, `⌘A`, `F3`, `F5`, `⌥F5` ze wspólnym katalogiem bazowym, `F6`, `⇧F6` w miejscu, `F8`/`⇧F8`). `Esc` lub `Backspace` zamyka wyniki.
 

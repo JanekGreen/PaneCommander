@@ -391,9 +391,10 @@ final class SpotlightSearchSession {
     }
 
     nonisolated private static func makeMatcher(for query: String) -> QueryMatcher {
-        if query.contains("*") || query.contains("?") {
+        let normalizedQuery = query.precomposedStringWithCanonicalMapping
+        if normalizedQuery.contains("*") || normalizedQuery.contains("?") {
             var pattern = "^"
-            for char in query {
+            for char in normalizedQuery {
                 switch char {
                 case "*":
                     pattern += ".*"
@@ -408,16 +409,17 @@ final class SpotlightSearchSession {
                 return .regex(regex)
             }
         }
-        return .substring(query.lowercased())
+        return .substring(normalizedQuery.lowercased())
     }
 
     nonisolated private static func matches(name: String, with matcher: QueryMatcher) -> Bool {
+        let normalizedName = name.precomposedStringWithCanonicalMapping
         switch matcher {
         case .substring(let lowerNeedle):
-            return name.lowercased().contains(lowerNeedle)
+            return normalizedName.lowercased().contains(lowerNeedle)
         case .regex(let regex):
-            let range = NSRange(name.startIndex..<name.endIndex, in: name)
-            return regex.firstMatch(in: name, options: [], range: range) != nil
+            let range = NSRange(normalizedName.startIndex..<normalizedName.endIndex, in: normalizedName)
+            return regex.firstMatch(in: normalizedName, options: [], range: range) != nil
         }
     }
 

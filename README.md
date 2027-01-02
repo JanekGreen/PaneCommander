@@ -31,7 +31,8 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
   * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
   * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
   * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support, plus **`Feed to listbox (⌘↵)`** to load results directly into the active pane.
-  * **Feed to Listbox (`⌥F7`)** — bottom inline recursive disk search (always including hidden files) showing results directly in the active pane as a single **`Path`** column with relative paths (and dimmed directory prefix); `Enter` opens files or enters folders/archives, and `⌘Enter` reveals the item in its parent folder.
+  * **Feed to Listbox (`⌥F7`)** — bottom inline recursive disk search (always including hidden files) showing results directly in the active pane as a single **`Path`** column with relative paths, dimmed directory prefix, middle truncation, full-path hover tooltips, and Unicode NFC/NFD matching; `Enter` opens files or enters folders/archives, and `⌘Enter` reveals the item in its parent folder.
+  * **Keyboard Shortcuts Sheet (`F1`)** — filterable two-column reference overlay (also available in the `Help` menu).
 * **Performance, Localization & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, automatic **English / Polish** localization following macOS system & per-app language settings, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
 
 ### Requirements
@@ -161,10 +162,12 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │   │   ├── Bookmark.swift
 │   │   ├── FileEntry.swift
 │   │   ├── FileOperationJob.swift
+│   │   ├── KeyboardShortcutCatalog.swift
 │   │   ├── PathResolver.swift
 │   │   └── SortDescriptor.swift
 │   ├── Resources/
 │   │   ├── AppIcon.icns
+│   │   ├── Localization/         # en.lproj / pl.lproj Localizable.strings
 │   │   └── bin/                  # Bundled unar, lsar, and UNAR-LICENSE.txt
 │   ├── Services/
 │   │   ├── ArchiveService.swift
@@ -173,9 +176,11 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │   │   ├── FileOperationQueue.swift
 │   │   ├── FileSystemService.swift
 │   │   ├── IconProvider.swift
+│   │   ├── Localization.swift
 │   │   ├── QuickLookController.swift
 │   │   ├── SpotlightSearchService.swift
-│   │   └── TerminalLauncher.swift
+│   │   ├── TerminalLauncher.swift
+│   │   └── VolumesService.swift
 │   └── Views/
 │       ├── ArchiveSheets.swift
 │       ├── BookmarksPopoverView.swift
@@ -187,8 +192,9 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │       ├── PaneView.swift
 │       ├── QueuePopoverView.swift
 │       ├── SearchPaletteView.swift
+│       ├── ShortcutsSheetView.swift
 │       └── TabBarView.swift
-├── Tests/PaneCommanderTests/     # 51 tests in 8 suites (Swift Testing)
+├── Tests/PaneCommanderTests/     # 70 tests in 9 suites (Swift Testing)
 └── docs/
     ├── mockup.html
     ├── plan.md
@@ -237,7 +243,8 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * Natywny **QuickLook (`F3`)** z aktualizacją podglądu na żywo przy ruchu strzałkami `↑` / `↓`.
   * **Terminal (`F12`)** — otwiera bieżący katalog aktywnego panelu w `Terminal.app`.
   * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`, a także przycisk **`Do panelu (⌘↵)`** przenoszący wyniki do aktywnego panelu.
-  * **Feed to Listbox (`⌥F7`)** — dolny pasek wyszukiwania rekurencyjnego (zawsze z plikami ukrytymi) prezentujący wyniki bezpośrednio w aktywnym panelu w jednej kolumnie **`Ścieżka`** ze ścieżkami względnymi (i przygaszonym prefiksem katalogu); `Enter` otwiera plik lub wchodzi do katalogu/archiwum, a `⌘Enter` pokazuje plik w jego folderze nadrzędnym.
+  * **Feed to Listbox (`⌥F7`)** — dolny pasek wyszukiwania rekurencyjnego (zawsze z plikami ukrytymi) prezentujący wyniki bezpośrednio w aktywnym panelu w jednej kolumnie **`Ścieżka`** ze ścieżkami względnymi, przygaszonym prefiksem katalogu, skracaniem w środku, tooltipem z pełną ścieżką po najechaniu i normalizacją Unicode NFC/NFD; `Enter` otwiera plik lub wchodzi do katalogu/archiwum, a `⌘Enter` pokazuje plik w jego folderze nadrzędnym.
+  * **Lista skrótów klawiszowych (`F1`)** — wyszukiwalny dwukolumnowy arkusz referencyjny (dostępny także z menu `Pomoc` / `Help`).
 * **Wydajność, lokalizacja i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, automatyczna lokalizacja **Polski / Angielski** zgodna z językiem systemu macOS (również per aplikacja), dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
 
 ### Wymagania
@@ -367,10 +374,12 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │   │   ├── Bookmark.swift
 │   │   ├── FileEntry.swift
 │   │   ├── FileOperationJob.swift
+│   │   ├── KeyboardShortcutCatalog.swift
 │   │   ├── PathResolver.swift
 │   │   └── SortDescriptor.swift
 │   ├── Resources/
 │   │   ├── AppIcon.icns
+│   │   ├── Localization/         # en.lproj / pl.lproj Localizable.strings
 │   │   └── bin/                  # Zbundlowane unar, lsar oraz UNAR-LICENSE.txt
 │   ├── Services/
 │   │   ├── ArchiveService.swift
@@ -379,9 +388,11 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │   │   ├── FileOperationQueue.swift
 │   │   ├── FileSystemService.swift
 │   │   ├── IconProvider.swift
+│   │   ├── Localization.swift
 │   │   ├── QuickLookController.swift
 │   │   ├── SpotlightSearchService.swift
-│   │   └── TerminalLauncher.swift
+│   │   ├── TerminalLauncher.swift
+│   │   └── VolumesService.swift
 │   └── Views/
 │       ├── ArchiveSheets.swift
 │       ├── BookmarksPopoverView.swift
@@ -393,8 +404,9 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │       ├── PaneView.swift
 │       ├── QueuePopoverView.swift
 │       ├── SearchPaletteView.swift
+│       ├── ShortcutsSheetView.swift
 │       └── TabBarView.swift
-├── Tests/PaneCommanderTests/     # 51 testów w 8 zestawach (Swift Testing)
+├── Tests/PaneCommanderTests/     # 70 testów w 9 zestawach (Swift Testing)
 └── docs/
     ├── mockup.html
     ├── plan.md

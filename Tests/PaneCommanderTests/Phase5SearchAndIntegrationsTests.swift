@@ -621,4 +621,56 @@ struct Phase5SearchAndIntegrationsTests {
         #expect(!appState.isShortcutsSheetPresented)
         #expect(!appState.isAnyModalOpen)
     }
+
+    @MainActor
+    @Test("Inline search via debounce and immediate paths completes without self-cancellation and matches NFC/NFD")
+    func inlineSearchViaDebounceAndImmediateCompletesWithoutSelfCancellation() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let wataha = root.appendingPathComponent("wataha_s01.mkv")
+        let nfdName = "zażółć.txt".decomposedStringWithCanonicalMapping
+        let unicodeFile = root.appendingPathComponent(nfdName)
+        try Data("video".utf8).write(to: wataha)
+        try Data("pl".utf8).write(to: unicodeFile)
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+        await tab.loadNow()
+
+        // 1. Debounced path (same as typing into InlineSearchTextField)
+        appState.beginInlineSearchInActivePane()
+        tab.updateInlineSearchQuery("wataha", immediate: false)
+        var finished = false
+        for _ in 0..<60 {
+            if tab.searchResultsState?.isSearching == false {
+                finished = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(finished)
+        #expect(tab.totalItemCount == 1)
+        #expect(tab.visibleEntries[1].name == "wataha_s01.mkv")
+
+        // 2. Immediate path with NFC query matching NFD filename on disk
+        tab.updateInlineSearchQuery("zażółć", immediate: true)
+        finished = false
+        for _ in 0..<60 {
+            if tab.searchResultsState?.isSearching == false {
+                finished = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(finished)
+        #expect(tab.totalItemCount == 1)
+        #expect(tab.visibleEntries[1].name.precomposedStringWithCanonicalMapping == "zażółć.txt")
+    }
 }
