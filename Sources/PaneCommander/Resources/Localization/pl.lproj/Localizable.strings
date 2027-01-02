@@ -4,6 +4,7 @@
 "column.size" = "Rozmiar";
 "column.created" = "Utworzono";
 "column.modified" = "Zmodyfikowano";
+"column.path" = "Ścieżka";
 
 /* Nawigacja i menu */
 "nav.parent_folder" = "Katalog nadrzędny";

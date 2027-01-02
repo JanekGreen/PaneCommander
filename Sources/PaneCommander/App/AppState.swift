@@ -79,11 +79,15 @@ final class TabState: Identifiable {
     @ObservationIgnored
     private var loadGeneration: UInt64 = 0
     @ObservationIgnored
-    private var inlineSearchTask: Task<Void, Never>?
+    private var inlineSearchScanTask: Task<InlineDiskSearchSnapshot, Never>?
+    @ObservationIgnored
+    private var inlineSearchRunnerTask: Task<Void, Never>?
     @ObservationIgnored
     private var inlineSearchDebounceTask: Task<Void, Never>?
     @ObservationIgnored
     private var inlineSearchGeneration: UInt64 = 0
+    @ObservationIgnored
+    private var lastLaunchedSearchQuery: String?
     @ObservationIgnored
     private var savedPreSearchEntries: [FileEntry]?
 
@@ -172,11 +176,8 @@ final class TabState: Identifiable {
         loadTask = nil
         watcherReloadTask?.cancel()
         watcherReloadTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         savedPreSearchEntries = nil
         watcher?.stop()
@@ -187,11 +188,8 @@ final class TabState: Identifiable {
         let wasInsideArchive = archiveLocation != nil
         let wasInSearchMode = searchResultsState != nil
         archiveLocation = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         savedPreSearchEntries = nil
         let changedDirectory = targetURL != currentURL || wasInsideArchive || wasInSearchMode
@@ -222,11 +220,8 @@ final class TabState: Identifiable {
 
     func enterArchive(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         savedPreSearchEntries = nil
         archiveLocation = targetLocation
@@ -253,11 +248,8 @@ final class TabState: Identifiable {
 
     func loadArchiveNow(at archiveURL: URL, innerPath: String = "", selectingEntryName: String? = nil) async {
         let targetLocation = ArchiveLocation(archiveURL: archiveURL, innerPath: innerPath)
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         savedPreSearchEntries = nil
         archiveLocation = targetLocation
@@ -463,7 +455,12 @@ final class TabState: Identifiable {
             }
         }
 
-        let sorted = FileSortDescriptor.sort(filtered, by: sortDescriptor)
+        let sorted: [FileEntry]
+        if inSearchMode, sortDescriptor.column == .name, let searchRoot = searchResultsState?.rootURL {
+            sorted = FileSortDescriptor.sortByPath(filtered, relativeTo: searchRoot, direction: sortDescriptor.direction)
+        } else {
+            sorted = FileSortDescriptor.sort(filtered, by: sortDescriptor)
+        }
 
         var result: [FileEntry] = []
         if inSearchMode, let searchRoot = searchResultsState?.rootURL {
@@ -583,6 +580,16 @@ final class TabState: Identifiable {
 
     // MARK: - Inline Search (Feed to Listbox)
 
+    private func cancelInlineSearchTasks() {
+        inlineSearchDebounceTask?.cancel()
+        inlineSearchDebounceTask = nil
+        inlineSearchRunnerTask?.cancel()
+        inlineSearchRunnerTask = nil
+        inlineSearchScanTask?.cancel()
+        inlineSearchScanTask = nil
+        inlineSearchGeneration &+= 1
+    }
+
     func beginInlineSearch() {
         guard !isInsideArchive else { return }
         quickFilter = ""
@@ -599,6 +606,15 @@ final class TabState: Identifiable {
     }
 
     func updateInlineSearchQuery(_ rawQuery: String, immediate: Bool = false) {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if !immediate && searchResultsState?.query == rawQuery {
+            return
+        }
+        if immediate && !trimmed.isEmpty && lastLaunchedSearchQuery == trimmed && inlineSearchDebounceTask == nil {
+            return
+        }
+
         if searchResultsState == nil {
             searchResultsState = SearchResultsState(
                 rootURL: currentURL.standardizedFileURL,
@@ -611,14 +627,10 @@ final class TabState: Identifiable {
             searchResultsState?.query = rawQuery
         }
 
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
 
-        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
+            lastLaunchedSearchQuery = nil
             searchResultsState?.isSearching = false
             searchResultsState?.reachedLimit = false
             clearMarks()
@@ -633,17 +645,21 @@ final class TabState: Identifiable {
         if savedPreSearchEntries == nil {
             savedPreSearchEntries = rawEntries
         }
+        lastLaunchedSearchQuery = nil
+        rawEntries = []
+        clearMarks()
         searchResultsState?.isSearching = true
         searchResultsState?.reachedLimit = false
+        recomputeVisibleEntries(preservingCurrentFocus: false)
 
         if immediate {
-            inlineSearchTask = Task { [weak self] in
+            inlineSearchRunnerTask = Task { [weak self] in
                 await self?.runInlineSearchNow(query: trimmed)
             }
         } else {
             inlineSearchDebounceTask = Task { @MainActor [weak self] in
                 do {
-                    try await Task.sleep(for: .milliseconds(140))
+                    try await Task.sleep(for: .milliseconds(220))
                 } catch {
                     return
                 }
@@ -670,17 +686,17 @@ final class TabState: Identifiable {
             savedPreSearchEntries = rawEntries
         }
 
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
         let gen = inlineSearchGeneration
 
+        lastLaunchedSearchQuery = trimmed
         searchResultsState?.query = rawQuery
         searchResultsState?.isSearching = true
         searchResultsState?.reachedLimit = false
         watcher?.stop()
         clearMarks()
+        rawEntries = []
+        recomputeVisibleEntries(preservingCurrentFocus: false)
 
         let rootURL = searchResultsState!.rootURL
         let maxResults = searchResultsState!.maxResults
@@ -694,7 +710,7 @@ final class TabState: Identifiable {
             }
         }
 
-        let task = Task.detached(priority: .userInitiated) {
+        let scanTask = Task.detached(priority: .userInitiated) {
             SpotlightSearchSession.scanDiskFileEntries(
                 in: rootURL,
                 query: trimmed,
@@ -702,11 +718,11 @@ final class TabState: Identifiable {
                 onBatch: onBatch
             )
         }
-        inlineSearchTask = Task { _ = await task.value }
+        inlineSearchScanTask = scanTask
 
-        let snapshot = await task.value
+        let snapshot = await scanTask.value
         guard !Task.isCancelled, inlineSearchGeneration == gen else { return }
-        inlineSearchTask = nil
+        inlineSearchScanTask = nil
         rawEntries = snapshot.entries
         searchResultsState?.isSearching = false
         searchResultsState?.reachedLimit = snapshot.reachedLimit
@@ -719,6 +735,7 @@ final class TabState: Identifiable {
             reload(preservingFocus: true)
             return
         }
+        lastLaunchedSearchQuery = nil
         updateInlineSearchQuery(query, immediate: true)
     }
 
@@ -728,11 +745,7 @@ final class TabState: Identifiable {
         entries: [FileEntry],
         reachedLimit: Bool
     ) {
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
         watcher?.stop()
 
         if savedPreSearchEntries == nil && !hasActiveSearchQuery {
@@ -745,6 +758,7 @@ final class TabState: Identifiable {
         errorMessage = nil
         isLoading = false
         currentURL = standardizedRoot
+        lastLaunchedSearchQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         searchResultsState = SearchResultsState(
             rootURL: standardizedRoot,
             query: query,
@@ -758,11 +772,8 @@ final class TabState: Identifiable {
 
     func exitSearchResults(selectingChildURL: URL? = nil, autoLoad: Bool = true) {
         guard let rootURL = searchResultsState?.rootURL else { return }
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         clearMarks()
         quickFilter = ""
@@ -779,11 +790,8 @@ final class TabState: Identifiable {
     }
 
     func clearSearchStateOnly() {
-        inlineSearchDebounceTask?.cancel()
-        inlineSearchDebounceTask = nil
-        inlineSearchTask?.cancel()
-        inlineSearchTask = nil
-        inlineSearchGeneration &+= 1
+        cancelInlineSearchTasks()
+        lastLaunchedSearchQuery = nil
         searchResultsState = nil
         savedPreSearchEntries = nil
         clearMarks()

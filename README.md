@@ -31,7 +31,7 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
   * Native **QuickLook (`F3`)** with live preview updates as you move with `↑` / `↓`.
   * **Terminal (`F12`)** — opens the active pane's directory in `Terminal.app`.
   * **Search (`⌘F`)** — **Spotlight (`NSMetadataQuery`)** mode and **Disk Scan (`FileManager.enumerator`)** mode with hidden file and `*` / `?` wildcard support, plus **`Feed to listbox (⌘↵)`** to load results directly into the active pane.
-  * **Feed to Listbox (`⌥F7`)** — bottom inline recursive disk search (always including hidden files) showing results directly in the active pane; `Enter` opens files or enters folders/archives, and `⌘Enter` reveals the item in its parent folder.
+  * **Feed to Listbox (`⌥F7`)** — bottom inline recursive disk search (always including hidden files) showing results directly in the active pane as a single **`Path`** column with relative paths (and dimmed directory prefix); `Enter` opens files or enters folders/archives, and `⌘Enter` reveals the item in its parent folder.
 * **Performance, Localization & Native Polish** — O(1) list versioning (`visibleEntriesVersion`) and cached status-bar counters verified on a **5,500-file** directory, automatic **English / Polish** localization following macOS system & per-app language settings, live Light/Dark mode appearance updates, and a dark-green **`PC`** macOS app icon.
 
 ### Requirements
@@ -236,7 +236,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * Natywny **QuickLook (`F3`)** z aktualizacją podglądu na żywo przy ruchu strzałkami `↑` / `↓`.
   * **Terminal (`F12`)** — otwiera bieżący katalog aktywnego panelu w `Terminal.app`.
   * **Wyszukiwanie (`⌘F`)** — tryb **Spotlight (`NSMetadataQuery`)** oraz **Skanowanie dysku (`FileManager.enumerator`)** z obsługą plików ukrytych i masek `*` / `?`, a także przycisk **`Do panelu (⌘↵)`** przenoszący wyniki do aktywnego panelu.
-  * **Feed to Listbox (`⌥F7`)** — dolny pasek wyszukiwania rekurencyjnego (zawsze z plikami ukrytymi) prezentujący wyniki bezpośrednio w aktywnym panelu; `Enter` otwiera plik lub wchodzi do katalogu/archiwum, a `⌘Enter` pokazuje plik w jego folderze nadrzędnym.
+  * **Feed to Listbox (`⌥F7`)** — dolny pasek wyszukiwania rekurencyjnego (zawsze z plikami ukrytymi) prezentujący wyniki bezpośrednio w aktywnym panelu w jednej kolumnie **`Ścieżka`** ze ścieżkami względnymi (i przygaszonym prefiksem katalogu); `Enter` otwiera plik lub wchodzi do katalogu/archiwum, a `⌘Enter` pokazuje plik w jego folderze nadrzędnym.
 * **Wydajność, lokalizacja i natywny wygląd** — O(1) wersjonowanie listy (`visibleEntriesVersion`) i cache liczników paska statusu sprawdzone na katalogu z **5 500 plikami**, automatyczna lokalizacja **Polski / Angielski** zgodna z językiem systemu macOS (również per aplikacja), dynamiczne reagowanie na przełączanie Light/Dark mode oraz ciemnozielona ikona aplikacji z białymi literami **`PC`**.
 
 ### Wymagania

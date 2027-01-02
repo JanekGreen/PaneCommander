@@ -115,7 +115,7 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
   * **Tryb alternatywny (przełącznik w palecie):** **Skanowanie dysku (`FileManager.enumerator`)** — dla plików ukrytych i katalogów nieindeksowanych przez Spotlight (np. `.git`, `node_modules`).
   * Wybór wyniku (`Enter`) przenosi aktywny panel bezpośrednio do katalogu i ustawia kursor na znalezionym pliku, a przycisk **`Do panelu ⌘↵`** (`⌘Enter`) przenosi wyniki do listy w aktywnym panelu.
 * **`⌥F7` Szukaj w panelu (*Feed to listbox*):**
-  * Dolny pasek wyszukiwania (analogiczny do szybkiego filtra) uruchamiający rekurencyjne skanowanie dysku **zawsze z plikami i folderami ukrytymi** oraz prezentujący wyniki bezpośrednio w tabeli aktywnego panelu (z badge'em `WYNIKI` w breadcrumbs i wierszem `..` wracającym do katalogu startowego).
+  * Dolny pasek wyszukiwania (analogiczny do szybkiego filtra) uruchamiający rekurencyjne skanowanie dysku **zawsze z plikami i folderami ukrytymi** oraz prezentujący wyniki bezpośrednio w aktywnym panelu w **jednej kolumnie `Ścieżka`** (ikona + ścieżka względna względem katalogu startowego, z przygaszonym prefiksem katalogu, sortowaniem po ścieżce, badge'em `WYNIKI` w breadcrumbs i wierszem `..` wracającym do katalogu startowego).
   * `Enter` (Opcja A) otwiera zwykły plik lub wychodzi z wyników i wchodzi do katalogu/archiwum; **`⌘Enter`** przechodzi do katalogu nadrzędnego pliku i zaznacza go kursorem (włączając `.dotfiles`, jeśli plik lub jego ścieżka są ukryte).
   * Na wynikach działają standardowe operacje (`Spacja`, `⌘A`, `F3`, `F5`, `⌥F5` ze wspólnym katalogiem bazowym, `F6`, `⇧F6` w miejscu, `F8`/`⇧F8`). `Esc` lub `Backspace` zamyka wyniki.
 

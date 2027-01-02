@@ -16,6 +16,7 @@ struct FileTableView: NSViewRepresentable {
     let renamingURL: URL?
     let isSearchFieldFocused: Bool
     let isSearchBarVisible: Bool
+    let searchRootURL: URL?
     let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
@@ -176,6 +177,8 @@ struct FileTableView: NSViewRepresentable {
         private var lastIsModalOpen: Bool = false
         private var lastRenamingURL: URL?
         private var lastIsSearchFieldFocused: Bool = false
+        private var lastSearchRootURL: URL?
+        private var savedNormalNameColumnWidth: CGFloat?
         private var lastFocusRequestID: UInt64 = 0
         private var lastCursorIndex: Int = -1
         private var isProgrammaticUpdate = false
@@ -253,7 +256,12 @@ struct FileTableView: NSViewRepresentable {
                 lastSortDescriptor = state.sortDescriptor
             }
 
-            let entriesChanged = effectiveForceReload || lastEntriesVersion != state.entriesVersion
+            let searchLayoutChanged = updateColumnLayoutIfNeeded(
+                for: tableView,
+                searchRootURL: state.searchRootURL,
+                force: effectiveForceReload
+            )
+            let entriesChanged = effectiveForceReload || searchLayoutChanged || lastEntriesVersion != state.entriesVersion
             let marksChanged = lastMarkedURLs != state.markedURLs
             let activeChanged = lastIsActive != state.isActive
             let wasEditingPath = lastIsEditingPath && !state.isEditingPath
@@ -319,7 +327,7 @@ struct FileTableView: NSViewRepresentable {
                             self.isFinishingRename = false
                             self.activeRenameCell = cell
                             let selectStemOnly = !entry.isDirectory && !entry.isHidden
-                            cell.beginEditing(delegate: self, selectStemOnly: selectStemOnly)
+                            cell.beginEditing(initialText: entry.name, delegate: self, selectStemOnly: selectStemOnly)
                         }
                     }
                 } else {
@@ -358,6 +366,46 @@ struct FileTableView: NSViewRepresentable {
                 tableView.deselectAll(nil)
             }
             lastCursorIndex = targetRow
+        }
+
+        private func updateColumnLayoutIfNeeded(
+            for tableView: NSTableView,
+            searchRootURL: URL?,
+            force: Bool
+        ) -> Bool {
+            let rootChanged = lastSearchRootURL != searchRootURL
+            let modeChanged = (lastSearchRootURL != nil) != (searchRootURL != nil)
+            lastSearchRootURL = searchRootURL
+
+            if modeChanged || force {
+                let isSearchMode = searchRootURL != nil
+                for column in tableView.tableColumns {
+                    guard let sortCol = SortColumn(rawValue: column.identifier.rawValue) else { continue }
+                    if sortCol == .name {
+                        if isSearchMode {
+                            if savedNormalNameColumnWidth == nil {
+                                savedNormalNameColumnWidth = column.width
+                            }
+                            column.title = L10n.text("column.path")
+                            column.maxWidth = 10_000
+                        } else {
+                            column.title = SortColumn.name.title
+                            column.maxWidth = 2000
+                            if let saved = savedNormalNameColumnWidth {
+                                column.width = saved
+                                savedNormalNameColumnWidth = nil
+                            }
+                        }
+                    } else {
+                        column.isHidden = isSearchMode
+                    }
+                }
+                if isSearchMode {
+                    tableView.sizeLastColumnToFit()
+                }
+            }
+
+            return rootChanged
         }
 
         private func refreshVisibleRowStyles() {
@@ -453,8 +501,32 @@ struct FileTableView: NSViewRepresentable {
                     cell = CommanderNameCellView()
                     cell.identifier = CommanderNameCellView.identifier
                 }
+                let title: String
+                let dirPrefixUTF16Length: Int
+                if let rootURL = parent.searchRootURL, !entry.isParentLink {
+                    let relPath = SpotlightSearchSession.relativeItemPath(of: entry.url, relativeTo: rootURL)
+                    title = relPath
+                    if let lastSlash = relPath.lastIndex(of: "/") {
+                        dirPrefixUTF16Length = NSRange(relPath.startIndex...lastSlash, in: relPath).length
+                    } else {
+                        dirPrefixUTF16Length = 0
+                    }
+                } else {
+                    title = entry.name
+                    dirPrefixUTF16Length = 0
+                }
+                let cellToolTip: String?
+                if entry.isParentLink {
+                    cellToolTip = nil
+                } else if parent.searchRootURL != nil {
+                    cellToolTip = entry.url.standardizedFileURL.path
+                } else {
+                    cellToolTip = entry.name
+                }
                 cell.configure(
-                    title: entry.name,
+                    title: title,
+                    directoryPrefixUTF16Length: dirPrefixUTF16Length,
+                    toolTip: cellToolTip,
                     icon: IconProvider.shared.icon(for: entry),
                     isSelectedAndEmphasized: isSelectedAndEmphasized,
                     isMarked: isMarked,
@@ -942,9 +1014,21 @@ final class CommanderRowView: NSTableRowView {
 final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
     static let identifier = NSUserInterfaceItemIdentifier("CommanderNameCellView")
 
+    private static let middleTruncatingParagraphStyle: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingMiddle
+        return style
+    }()
+
     private let iconView = NSImageView()
     private let nameField = NSTextField(labelWithString: "")
     private let markDot = NSView()
+    private var displayTitle: String = ""
+    private var directoryPrefixUTF16Length: Int = 0
+    private var lastIsSelectedAndEmphasized: Bool = false
+    private var lastIsMarked: Bool = false
+    private var lastIsHidden: Bool = false
+    private var lastIsParentLink: Bool = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -997,6 +1081,8 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
 
     func configure(
         title: String,
+        directoryPrefixUTF16Length: Int = 0,
+        toolTip: String? = nil,
         icon: NSImage,
         isSelectedAndEmphasized: Bool,
         isMarked: Bool,
@@ -1006,7 +1092,9 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
         if nameField.isEditable {
             endEditing()
         }
-        nameField.stringValue = title
+        self.displayTitle = title
+        self.directoryPrefixUTF16Length = directoryPrefixUTF16Length
+        self.toolTip = toolTip
         iconView.image = icon
         applyStyle(
             isSelectedAndEmphasized: isSelectedAndEmphasized,
@@ -1016,7 +1104,8 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
         )
     }
 
-    func beginEditing(delegate: NSTextFieldDelegate, selectStemOnly: Bool) {
+    func beginEditing(initialText: String, delegate: NSTextFieldDelegate, selectStemOnly: Bool) {
+        nameField.stringValue = initialText
         nameField.isEditable = true
         nameField.isSelectable = true
         nameField.isBezeled = true
@@ -1045,6 +1134,12 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
         nameField.isBezeled = false
         nameField.drawsBackground = false
         nameField.focusRingType = .none
+        applyStyle(
+            isSelectedAndEmphasized: lastIsSelectedAndEmphasized,
+            isMarked: lastIsMarked,
+            isHidden: lastIsHidden,
+            isParentLink: lastIsParentLink
+        )
     }
 
     func applyStyle(
@@ -1053,9 +1148,41 @@ final class CommanderNameCellView: NSTableCellView, CommanderCellStylable {
         isHidden: Bool,
         isParentLink: Bool
     ) {
+        lastIsSelectedAndEmphasized = isSelectedAndEmphasized
+        lastIsMarked = isMarked
+        lastIsHidden = isHidden
+        lastIsParentLink = isParentLink
+
         let baseFontSize: CGFloat = 12.0
         markDot.isHidden = !isMarked
 
+        let nsLength = (displayTitle as NSString).length
+        let hasDimmedPrefix = !isSelectedAndEmphasized
+            && !isMarked
+            && directoryPrefixUTF16Length > 0
+            && directoryPrefixUTF16Length < nsLength
+
+        if hasDimmedPrefix {
+            let attributed = NSMutableAttributedString(
+                string: displayTitle,
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: baseFontSize, weight: .regular),
+                    .foregroundColor: isHidden ? NSColor.secondaryLabelColor : NSColor.labelColor,
+                    .paragraphStyle: Self.middleTruncatingParagraphStyle
+                ]
+            )
+            attributed.addAttribute(
+                .foregroundColor,
+                value: isHidden ? NSColor.tertiaryLabelColor : NSColor.secondaryLabelColor,
+                range: NSRange(location: 0, length: directoryPrefixUTF16Length)
+            )
+            nameField.attributedStringValue = attributed
+            iconView.alphaValue = isHidden ? 0.65 : 1.0
+            iconView.contentTintColor = nil
+            return
+        }
+
+        nameField.stringValue = displayTitle
         if isSelectedAndEmphasized {
             nameField.textColor = .alternateSelectedControlTextColor
             nameField.font = .systemFont(ofSize: baseFontSize, weight: isMarked ? .semibold : .regular)

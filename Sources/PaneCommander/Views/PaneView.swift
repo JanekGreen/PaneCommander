@@ -68,6 +68,7 @@ struct PaneView: View {
                 renamingURL: pane.renamingURL,
                 isSearchFieldFocused: pane.isSearchFieldFocused,
                 isSearchBarVisible: tab.isSearchBarVisible,
+                searchRootURL: tab.hasActiveSearchQuery ? tab.searchResultsState?.rootURL : nil,
                 focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex

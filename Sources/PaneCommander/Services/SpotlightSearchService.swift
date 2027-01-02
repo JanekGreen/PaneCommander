@@ -432,4 +432,19 @@ final class SpotlightSearchSession {
         }
         return BookmarkFormatting.shortPath(parentPath)
     }
+
+    nonisolated static func relativeItemPath(of itemURL: URL, relativeTo rootURL: URL) -> String {
+        let itemPath = itemURL.standardizedFileURL.path
+        let rootPath = rootURL.standardizedFileURL.path
+        if rootPath == "/" {
+            if itemPath.hasPrefix("/") && itemPath.count > 1 {
+                return String(itemPath.dropFirst())
+            }
+            return itemPath
+        }
+        if itemPath.hasPrefix(rootPath + "/") {
+            return String(itemPath.dropFirst(rootPath.count + 1))
+        }
+        return BookmarkFormatting.shortPath(itemPath)
+    }
 }

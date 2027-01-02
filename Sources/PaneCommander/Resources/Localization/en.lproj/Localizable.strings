@@ -4,6 +4,7 @@
 "column.size" = "Size";
 "column.created" = "Created";
 "column.modified" = "Modified";
+"column.path" = "Path";
 
 /* Navigation & Menu */
 "nav.parent_folder" = "Parent folder";

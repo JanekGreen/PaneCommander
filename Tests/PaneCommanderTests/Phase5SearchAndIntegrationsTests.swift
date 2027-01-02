@@ -458,4 +458,119 @@ struct Phase5SearchAndIntegrationsTests {
         #expect(tab.cursorIndex == 1)
         #expect(tab.currentEntry?.url == file)
     }
+
+    @MainActor
+    @Test("relativeItemPath and sortByPath handle nested, root, hidden, and slash paths accurately")
+    func relativeItemPathAndPathSorting() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let dirA = root.appendingPathComponent("alpha", isDirectory: true)
+        let dirZ = root.appendingPathComponent("zeta", isDirectory: true)
+        let hiddenDir = root.appendingPathComponent(".config", isDirectory: true)
+        try FileManager.default.createDirectory(at: dirA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dirZ, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: hiddenDir, withIntermediateDirectories: true)
+
+        let rootFile = root.appendingPathComponent("item_root.txt")
+        let alphaFile = dirA.appendingPathComponent("item_z.txt")
+        let zetaFile = dirZ.appendingPathComponent("item_a.txt")
+        let hiddenFile = hiddenDir.appendingPathComponent("item.conf")
+        try Data("r".utf8).write(to: rootFile)
+        try Data("a".utf8).write(to: alphaFile)
+        try Data("z".utf8).write(to: zetaFile)
+        try Data("h".utf8).write(to: hiddenFile)
+
+        // relativeItemPath cases
+        #expect(SpotlightSearchSession.relativeItemPath(of: rootFile, relativeTo: root) == "item_root.txt")
+        #expect(SpotlightSearchSession.relativeItemPath(of: alphaFile, relativeTo: root) == "alpha/item_z.txt")
+        #expect(SpotlightSearchSession.relativeItemPath(of: hiddenFile, relativeTo: root) == ".config/item.conf")
+        #expect(
+            SpotlightSearchSession.relativeItemPath(
+                of: URL(fileURLWithPath: "/usr/bin/env"),
+                relativeTo: URL(fileURLWithPath: "/")
+            ) == "usr/bin/env"
+        )
+
+        // sortByPath ascending/descending with parent link and directory pinned first
+        let parentLink = FileEntry.parentLink(to: root)
+        let entries = [
+            FileEntry.from(url: zetaFile),
+            FileEntry.from(url: rootFile),
+            FileEntry.from(url: dirA),
+            FileEntry.from(url: alphaFile),
+            parentLink
+        ]
+        let asc = FileSortDescriptor.sortByPath(entries, relativeTo: root, direction: .ascending)
+        #expect(asc.map(\.name) == ["..", "alpha", "item_z.txt", "item_root.txt", "item_a.txt"])
+
+        let desc = FileSortDescriptor.sortByPath(entries, relativeTo: root, direction: .descending)
+        #expect(desc.map(\.name) == ["..", "alpha", "item_a.txt", "item_root.txt", "item_z.txt"])
+
+        // TabState.runInlineSearchNow sorts by relative path when sortDescriptor.column == .name
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "item")
+        let ascPaths = tab.visibleEntries.dropFirst().map {
+            SpotlightSearchSession.relativeItemPath(of: $0.url, relativeTo: root)
+        }
+        #expect(ascPaths == [".config/item.conf", "alpha/item_z.txt", "item_root.txt", "zeta/item_a.txt"])
+
+        tab.toggleSort(column: .name)
+        let descPaths = tab.visibleEntries.dropFirst().map {
+            SpotlightSearchSession.relativeItemPath(of: $0.url, relativeTo: root)
+        }
+        #expect(descPaths == ["zeta/item_a.txt", "item_root.txt", "alpha/item_z.txt", ".config/item.conf"])
+    }
+
+    @MainActor
+    @Test("Inline search immediately clears stale results on query change and skips redundant restarts on Enter")
+    func inlineSearchClearsStaleResultsOnQueryChange() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try Data("a".utf8).write(to: root.appendingPathComponent("apple.txt"))
+        try Data("p".utf8).write(to: root.appendingPathComponent("piomi_website.txt"))
+
+        let appState = AppState(
+            leftInitialURL: root,
+            rightInitialURL: root,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        let tab = appState.leftPane.activeTab
+        await tab.loadNow()
+
+        // Run broad prefix query
+        appState.beginInlineSearchInActivePane()
+        await tab.runInlineSearchNow(query: "p")
+        #expect(tab.totalItemCount == 2)
+
+        // Updating query immediately clears stale entries before debounce fires
+        tab.updateInlineSearchQuery("piomi_website", immediate: false)
+        #expect(tab.totalItemCount == 0)
+        #expect(tab.visibleEntries.count == 1)
+        #expect(tab.visibleEntries[0].isParentLink)
+        #expect(tab.searchResultsState?.isSearching == true)
+
+        // Run full query
+        await tab.runInlineSearchNow(query: "piomi_website")
+        #expect(tab.totalItemCount == 1)
+        #expect(tab.visibleEntries[1].name == "piomi_website.txt")
+        #expect(tab.searchResultsState?.isSearching == false)
+
+        // Pressing Enter on the already-completed query keeps results intact without restarting
+        tab.updateInlineSearchQuery("piomi_website", immediate: true)
+        #expect(tab.totalItemCount == 1)
+        #expect(tab.visibleEntries[1].name == "piomi_website.txt")
+        #expect(tab.searchResultsState?.isSearching == false)
+    }
 }

@@ -107,6 +107,33 @@ struct FileSortDescriptor: Sendable, Codable, Equatable, Hashable {
         }
     }
 
+    static func sortByPath(
+        _ entries: [FileEntry],
+        relativeTo rootURL: URL,
+        direction: SortDirection
+    ) -> [FileEntry] {
+        entries.sorted { a, b in
+            if a.isParentLink != b.isParentLink {
+                return a.isParentLink
+            }
+            if a.isDirectory != b.isDirectory {
+                return a.isDirectory
+            }
+            let pathA = SpotlightSearchSession.relativeItemPath(of: a.url, relativeTo: rootURL)
+            let pathB = SpotlightSearchSession.relativeItemPath(of: b.url, relativeTo: rootURL)
+            let comparison = compareNames(pathA, pathB)
+            if comparison == .orderedSame {
+                return a.url.path < b.url.path
+            }
+            switch direction {
+            case .ascending:
+                return comparison == .orderedAscending
+            case .descending:
+                return comparison == .orderedDescending
+            }
+        }
+    }
+
     private static func compareNames(_ lhs: String, _ rhs: String) -> ComparisonResult {
         let natural = lhs.localizedStandardCompare(rhs)
         if natural != .orderedSame {
