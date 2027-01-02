@@ -107,7 +107,7 @@ struct TransferConflictPrompt: Identifiable {
     let sourceURLs: [URL]
     let destinationDirectory: URL
     let conflictingNames: [String]
-    let sourceSide: PaneSide
+    let sourceSide: PaneSide?
     var archiveURL: URL? = nil
     var archiveExtractionEntries: [String]? = nil
 

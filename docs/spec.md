@@ -88,6 +88,7 @@ Operacje działają na elementach zaznaczonych `Spacją` (lub na elemencie pod k
 * **`F7` Nowy folder** — okno/sheet tworzenia nowego katalogu (z opcją tworzenia nowego pustego pliku, np. `⇧F7`).
 * **`F8` Usuń do Kosza** — przenosi zaznaczone elementy (lub plik pod kursorem) do systemowego Kosza macOS (`FileManager.default.trashItem`) po krótkim potwierdzeniu (z dodatkową opcją usunięcia na stałe w tym samym oknie dialogowym).
 * **`⇧F8` Usuń całkowicie (na stałe)** — bezpośrednie trwałe usunięcie z dysku z pominięciem Kosza (`FileManager.default.removeItem`), poprzedzone wyraźnym ostrzeżeniem (destructive alert) z listą/liczbą usuwanych elementów.
+* **Drag & Drop (`NSTableView` + `NSPasteboard` `.fileURL`):** przeciąganie między panelami, bezpośrednio do podfolderów oraz z/do Findera i innych aplikacji macOS (domyślna semantyka macOS: ten sam wolumen = przenieś, `⌥` = kopiuj; inny wolumen = kopiuj, `⌘` = przenieś; przeciąganie zaznaczonych `Spacją` plików przenosi cały zestaw). Upuszczanie do wnętrza archiwów i wyników `⌥F7` jest zablokowane, natomiast przeciąganie *z* wyników `⌥F7` działa normalnie.
 * **Kolejka operacji w tle (`FileOperationQueue`) — duże pliki i brak blokady UI:**
   * Wszystkie operacje I/O (kopiowanie, przenoszenie, usuwanie, pakowanie/rozpakowywanie) działają **w 100% asynchronicznie poza głównym wątkiem UI (`@MainActor`)** — interfejs pozostaje responsywny, a użytkownik może normalnie nawigować po panelach i dodawać kolejne zadania do kolejki.
   * **Szybka ścieżka APFS (ten sam wolumen):**

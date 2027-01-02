@@ -17,6 +17,8 @@ struct FileTableView: NSViewRepresentable {
     let isSearchFieldFocused: Bool
     let isSearchBarVisible: Bool
     let searchRootURL: URL?
+    let currentDirectoryURL: URL
+    let isInsideArchive: Bool
     let focusRequestID: UInt64
 
     let onSelectionChange: (Int) -> Void
@@ -55,6 +57,8 @@ struct FileTableView: NSViewRepresentable {
     let onPackZip: () -> Void
     let onUnpackArchive: () -> Void
     let onToggleShortcuts: () -> Void
+    let onDropTransfer: ([URL], URL, FileOperationKind, PaneSide?) -> Bool
+    let onExternalDragEnded: (NSDragOperation) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -92,8 +96,13 @@ struct FileTableView: NSViewRepresentable {
         tableView.dataSource = context.coordinator
         tableView.target = context.coordinator
         tableView.doubleAction = #selector(Coordinator.handleDoubleClick(_:))
+        tableView.registerForDraggedTypes([.fileURL])
+        tableView.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
+        tableView.setDraggingSourceOperationMask([.copy, .move], forLocal: false)
+        tableView.draggingDestinationFeedbackStyle = .regular
 
         let coordinator = context.coordinator
+        tableView.paneSide = side
         tableView.isPaneActive = isActive
         tableView.isSearchBarVisible = isSearchBarVisible
         tableView.shouldFocusOnAttach = isActive && !isEditingPath && !isModalOpen && renamingURL == nil && !isSearchFieldFocused
@@ -234,6 +243,7 @@ struct FileTableView: NSViewRepresentable {
         func sync(with state: FileTableView, forceReload: Bool) {
             guard let tableView else { return }
             attachWindowObserversIfNeeded(for: tableView.window)
+            tableView.paneSide = state.side
             tableView.isPaneActive = state.isActive
             tableView.isSearchBarVisible = state.isSearchBarVisible
             tableView.shouldFocusOnAttach = state.isActive && !state.isEditingPath && !state.isModalOpen && state.renamingURL == nil && !state.isSearchFieldFocused
@@ -446,6 +456,152 @@ struct FileTableView: NSViewRepresentable {
             lastEntries.count
         }
 
+        // MARK: - Drag & Drop (NSTableViewDataSource)
+
+        func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+            guard !parent.isInsideArchive, row >= 0, row < lastEntries.count else {
+                return nil
+            }
+            let entry = lastEntries[row]
+            guard !entry.isParentLink else {
+                return nil
+            }
+            return entry.url.standardizedFileURL as NSURL
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            draggingSession session: NSDraggingSession,
+            willBeginAt screenPoint: NSPoint,
+            forRowIndexes rowIndexes: IndexSet
+        ) {
+            guard rowIndexes.count == 1,
+                  let row = rowIndexes.first,
+                  row >= 0, row < lastEntries.count else {
+                return
+            }
+            let primaryURL = lastEntries[row].url.standardizedFileURL
+            guard lastMarkedURLs.contains(primaryURL), lastMarkedURLs.count > 1 else {
+                return
+            }
+            var extraURLs: [NSURL] = []
+            var seen: Set<URL> = [primaryURL]
+            for entry in lastEntries where !entry.isParentLink {
+                let url = entry.url.standardizedFileURL
+                if lastMarkedURLs.contains(url), seen.insert(url).inserted {
+                    extraURLs.append(url as NSURL)
+                }
+            }
+            if !extraURLs.isEmpty {
+                session.draggingPasteboard.writeObjects(extraURLs)
+            }
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            draggingSession session: NSDraggingSession,
+            endedAt screenPoint: NSPoint,
+            operation: NSDragOperation
+        ) {
+            if operation == .move || operation == .delete {
+                parent.onExternalDragEnded(operation)
+            }
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            validateDrop info: any NSDraggingInfo,
+            proposedRow row: Int,
+            proposedDropOperation dropOperation: NSTableView.DropOperation
+        ) -> NSDragOperation {
+            guard !parent.isInsideArchive, parent.searchRootURL == nil else {
+                return []
+            }
+            let urls = extractFileURLs(from: info.draggingPasteboard)
+            guard !urls.isEmpty else {
+                return []
+            }
+            let destinationDir = resolvedDropTarget(for: tableView, row: row, dropOperation: dropOperation)
+            let mods = NSEvent.modifierFlags
+            let sourceMask = info.draggingSourceOperationMask
+            guard let kind = DragDropPolicy.resolveOperation(
+                sourceURLs: urls,
+                destinationDirectory: destinationDir,
+                optionPressed: mods.contains(.option),
+                commandPressed: mods.contains(.command),
+                allowsCopy: sourceMask.contains(.copy),
+                allowsMove: sourceMask.contains(.move)
+            ) else {
+                return []
+            }
+            return kind == .copy ? .copy : .move
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            acceptDrop info: any NSDraggingInfo,
+            row: Int,
+            dropOperation: NSTableView.DropOperation
+        ) -> Bool {
+            guard !parent.isInsideArchive, parent.searchRootURL == nil else {
+                return false
+            }
+            let urls = extractFileURLs(from: info.draggingPasteboard)
+            guard !urls.isEmpty else {
+                return false
+            }
+            let destinationDir = resolvedDropTarget(for: tableView, row: row, dropOperation: dropOperation)
+            let mods = NSEvent.modifierFlags
+            let sourceMask = info.draggingSourceOperationMask
+            guard let kind = DragDropPolicy.resolveOperation(
+                sourceURLs: urls,
+                destinationDirectory: destinationDir,
+                optionPressed: mods.contains(.option),
+                commandPressed: mods.contains(.command),
+                allowsCopy: sourceMask.contains(.copy),
+                allowsMove: sourceMask.contains(.move)
+            ) else {
+                return false
+            }
+            let sourceSide = (info.draggingSource as? CommanderTableView)?.paneSide
+            return parent.onDropTransfer(urls, destinationDir, kind, sourceSide)
+        }
+
+        private func extractFileURLs(from pasteboard: NSPasteboard) -> [URL] {
+            guard let objects = pasteboard.readObjects(
+                forClasses: [NSURL.self],
+                options: [.urlReadingFileURLsOnly: true]
+            ) as? [URL] else {
+                return []
+            }
+            var seen: Set<URL> = []
+            var unique: [URL] = []
+            for raw in objects {
+                let standardized = raw.standardizedFileURL
+                if seen.insert(standardized).inserted {
+                    unique.append(standardized)
+                }
+            }
+            return unique
+        }
+
+        private func resolvedDropTarget(
+            for tableView: NSTableView,
+            row: Int,
+            dropOperation: NSTableView.DropOperation
+        ) -> URL {
+            if dropOperation == .on,
+               row >= 0,
+               row < lastEntries.count {
+                let entry = lastEntries[row]
+                if !entry.isParentLink && entry.isDirectory && !entry.isArchive {
+                    return entry.url.standardizedFileURL
+                }
+            }
+            tableView.setDropRow(-1, dropOperation: .on)
+            return parent.currentDirectoryURL.standardizedFileURL
+        }
+
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
             guard !isProgrammaticUpdate else { return }
             guard let first = tableView.sortDescriptors.first,
@@ -625,6 +781,7 @@ struct FileTableView: NSViewRepresentable {
 // MARK: - Custom NSTableView
 
 final class CommanderTableView: NSTableView {
+    var paneSide: PaneSide = .left
     var isPaneActive = false
     var isSearchBarVisible = false
     var shouldFocusOnAttach = false

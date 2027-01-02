@@ -301,4 +301,153 @@ struct Phase4FileOperationsTests {
         #expect(streamJob.status == .completed)
         #expect(streamJob.bytesCompleted == streamJob.bytesTotal)
     }
+
+    @Test("DragDropPolicy resolves native macOS move/copy semantics and guards invalid drops")
+    func dragDropPolicyResolution() {
+        let dirA = URL(fileURLWithPath: "/tmp/a", isDirectory: true)
+        let dirB = URL(fileURLWithPath: "/tmp/b", isDirectory: true)
+        let fileInA = dirA.appendingPathComponent("file.txt")
+        let subOfDirA = dirA.appendingPathComponent("sub", isDirectory: true)
+
+        // Same volume default = move; Option = copy
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirB,
+            optionPressed: false, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in false }
+        ) == .move)
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirB,
+            optionPressed: true, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in false }
+        ) == .copy)
+
+        // Cross volume default = copy; Command = move
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirB,
+            optionPressed: false, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in false }, isDirectory: { _ in false }
+        ) == .copy)
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirB,
+            optionPressed: false, commandPressed: true,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in false }, isDirectory: { _ in false }
+        ) == .move)
+
+        // Same directory: move rejected, Option-copy allowed
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirA,
+            optionPressed: false, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in false }
+        ) == nil)
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [fileInA], destinationDirectory: dirA,
+            optionPressed: true, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in false }
+        ) == .copy)
+
+        // Folder into self or descendant rejected (both move and copy)
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [dirA], destinationDirectory: dirA,
+            optionPressed: true, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in true }
+        ) == nil)
+        #expect(DragDropPolicy.resolveOperation(
+            sourceURLs: [dirA], destinationDirectory: subOfDirA,
+            optionPressed: false, commandPressed: false,
+            allowsCopy: true, allowsMove: true,
+            isSameVolume: { _, _ in true }, isDirectory: { _ in true }
+        ) == nil)
+    }
+
+    @MainActor
+    @Test("AppState.requestDropTransfer handles subfolder move, marks, conflicts, archive and search guards")
+    func appStateDropTransferBehavior() async throws {
+        let root = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let srcDir = root.appendingPathComponent("src", isDirectory: true)
+        let dstDir = root.appendingPathComponent("dst", isDirectory: true)
+        let subDir = dstDir.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: subDir, withIntermediateDirectories: true)
+
+        let fileA = srcDir.appendingPathComponent("alpha.txt")
+        let conflictFile = srcDir.appendingPathComponent("dup.txt")
+        let existingDup = dstDir.appendingPathComponent("dup.txt")
+        try Data("alpha".utf8).write(to: fileA)
+        try Data("new".utf8).write(to: conflictFile)
+        try Data("old".utf8).write(to: existingDup)
+
+        let appState = AppState(
+            leftInitialURL: srcDir,
+            rightInitialURL: dstDir,
+            watcherFactory: { nil },
+            bookmarksStore: NullBookmarksStore(),
+            autoLoad: false
+        )
+        await appState.leftPane.activeTab.loadNow()
+        await appState.rightPane.activeTab.loadNow()
+
+        // 1. Internal move into subfolder clears source marks
+        appState.leftPane.activeTab.markedURLs = [fileA]
+        let moved = appState.requestDropTransfer(
+            sourceURLs: [fileA],
+            destinationDirectory: subDir,
+            kind: .move,
+            sourceSide: .left,
+            destinationSide: .right
+        )
+        #expect(moved)
+        #expect(appState.leftPane.activeTab.markedURLs.isEmpty)
+        try await Task.sleep(for: .milliseconds(100))
+        await appState.operationQueue.waitUntilIdle()
+        #expect(!FileManager.default.fileExists(atPath: fileA.path))
+        #expect(FileManager.default.fileExists(atPath: subDir.appendingPathComponent("alpha.txt").path))
+
+        // 2. External drop with conflict preserves PaneCommander marks and keeps both on resolution
+        let keepMark = conflictFile
+        appState.leftPane.activeTab.markedURLs = [keepMark]
+        let accepted = appState.requestDropTransfer(
+            sourceURLs: [conflictFile],
+            destinationDirectory: dstDir,
+            kind: .copy,
+            sourceSide: nil,
+            destinationSide: .right
+        )
+        #expect(accepted)
+        #expect(appState.transferConflictPrompt?.sourceSide == nil)
+        #expect(appState.transferConflictPrompt?.conflictingNames == ["dup.txt"])
+        appState.confirmTransferWithResolution(.keepBoth)
+        #expect(appState.leftPane.activeTab.markedURLs == [keepMark])
+        try await Task.sleep(for: .milliseconds(100))
+        await appState.operationQueue.waitUntilIdle()
+        let dstNames = try FileManager.default.contentsOfDirectory(atPath: dstDir.path)
+        #expect(dstNames.count >= 3) // sub, dup.txt, dup (copy).txt
+
+        // 3. Reject drops into archive and search-results panes
+        appState.rightPane.activeTab.archiveLocation = ArchiveLocation(
+            archiveURL: root.appendingPathComponent("test.zip"),
+            innerPath: ""
+        )
+        #expect(!appState.requestDropTransfer(
+            sourceURLs: [conflictFile], destinationDirectory: dstDir,
+            kind: .copy, sourceSide: .left, destinationSide: .right
+        ))
+        appState.rightPane.activeTab.archiveLocation = nil
+
+        appState.rightPane.activeTab.searchResultsState = SearchResultsState(
+            rootURL: dstDir, query: "dup", isSearching: false, reachedLimit: false, maxResults: 200
+        )
+        #expect(!appState.requestDropTransfer(
+            sourceURLs: [conflictFile], destinationDirectory: dstDir,
+            kind: .copy, sourceSide: .left, destinationSide: .right
+        ))
+    }
 }

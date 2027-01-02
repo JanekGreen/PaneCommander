@@ -21,6 +21,7 @@ A minimalist, native, dual-pane file explorer for **macOS 15+ (Apple Silicon `ar
   * APFS fast path (`COPYFILE_CLONE` / atomic `moveItem`) and 4 MB streaming copy with live byte progress, speed (MB/s), and mid-flight cancellation cleanup.
   * Name conflict resolution (`Nadpisz` / Overwrite, `Pomiń` / Skip, `Zachowaj oba` / Keep both).
   * Fast operations (<300 ms) finish silently; longer jobs automatically display a progress pill and queue popover in the toolbar.
+  * **Drag & Drop** — drag files and `Space`-marked selections between panes, directly into subfolders, or to/from Finder and other macOS apps using native macOS semantics (same volume = move / `⌥` copy; cross-volume = copy / `⌘` move). Dragging *out* of `⌥F7` search results works; dropping *into* archives or search results is disabled.
 * **`.zip`, `.rar`, `.7z`, and `.tar.gz` Archives**:
   * Browse inside `.zip`, `.rar`, `.7z`, and `.tar.gz` / `.tgz` archives in read-only mode with a format badge (`ZIP` / `RAR` / `7Z` / `TAR.GZ`) in breadcrumbs.
   * `.zip`: pure-Swift Central Directory reader (ZIP/ZIP64 + UTF-8) plus system `zip`, `ditto`, and `unzip`.
@@ -194,7 +195,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │       ├── SearchPaletteView.swift
 │       ├── ShortcutsSheetView.swift
 │       └── TabBarView.swift
-├── Tests/PaneCommanderTests/     # 70 tests in 9 suites (Swift Testing)
+├── Tests/PaneCommanderTests/     # 72 tests in 9 suites (Swift Testing)
 └── docs/
     ├── mockup.html
     ├── plan.md
@@ -233,6 +234,7 @@ Minimalistyczny, natywny, dwupanelowy eksplorator plików dla **macOS 15+ (Apple
   * Szybka ścieżka APFS (`COPYFILE_CLONE` / atomowe `moveItem`) oraz strumieniowe kopiowanie blokami 4 MB z realnym postępem, prędkością (MB/s) i anulowaniem w locie.
   * Obsługa konfliktów nazw (`Nadpisz` / `Pomiń` / `Zachowaj oba`).
   * Krótkie operacje (<300 ms) kończą się cicho; dłuższe automatycznie pokazują pigułkę postępu i popover kolejki w pasku narzędzi.
+  * **Drag & Drop** — przeciąganie plików i zaznaczeń (`Spacja`) między panelami, prosto do podfolderów oraz z/do Findera i innych aplikacji macOS z domyślną semantyką macOS (ten sam wolumen = przenieś / `⌥` kopiuj; inny wolumen = kopiuj / `⌘` przenieś). Przeciąganie *z* wyników `⌥F7` działa; upuszczanie *do* archiwów i wyników wyszukiwania jest zablokowane.
 * **Archiwa `.zip`, `.rar`, `.7z` i `.tar.gz`**:
   * Wchodzenie do środka archiwów `.zip`, `.rar`, `.7z` oraz `.tar.gz` / `.tgz` w trybie read-only z badge'em formatu (`ZIP` / `RAR` / `7Z` / `TAR.GZ`) w breadcrumbs.
   * `.zip`: czysto-swiftowy parser Central Directory (ZIP/ZIP64 + UTF-8) oraz systemowe `zip`, `ditto`, `unzip`.
@@ -406,7 +408,7 @@ swift Scripts/generate_icon.swift --preview /tmp/panecommander-icon-preview.png
 │       ├── SearchPaletteView.swift
 │       ├── ShortcutsSheetView.swift
 │       └── TabBarView.swift
-├── Tests/PaneCommanderTests/     # 70 testów w 9 zestawach (Swift Testing)
+├── Tests/PaneCommanderTests/     # 72 testy w 9 zestawach (Swift Testing)
 └── docs/
     ├── mockup.html
     ├── plan.md

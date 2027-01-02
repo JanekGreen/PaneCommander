@@ -145,10 +145,15 @@ enum FileOperationHelpers {
         return String(format: "%.0f KB/s", kb)
     }
 
-    fileprivate static func isDescendantOrSelf(_ candidate: URL, of ancestor: URL) -> Bool {
+    static func isDescendantOrSelf(_ candidate: URL, of ancestor: URL) -> Bool {
         let ancestorPath = ancestor.standardizedFileURL.path
         let candidatePath = candidate.standardizedFileURL.path
         return candidatePath == ancestorPath || candidatePath.hasPrefix(ancestorPath + "/")
+    }
+
+    static func isDirectoryWithoutFollowingSymlink(_ url: URL) -> Bool {
+        let values = try? url.standardizedFileURL.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        return values?.isDirectory == true && values?.isSymbolicLink != true
     }
 
     fileprivate static func computeMetrics(for urls: [URL]) -> (totalBytes: Int64, totalItems: Int) {
@@ -180,6 +185,46 @@ enum FileOperationHelpers {
             }
         }
         return (bytes, max(items, urls.count))
+    }
+}
+
+enum DragDropPolicy {
+    static func resolveOperation(
+        sourceURLs: [URL],
+        destinationDirectory: URL,
+        optionPressed: Bool,
+        commandPressed: Bool,
+        allowsCopy: Bool,
+        allowsMove: Bool,
+        isSameVolume: (URL, URL) -> Bool = FileOperationHelpers.isSameVolume,
+        isDirectory: (URL) -> Bool = FileOperationHelpers.isDirectoryWithoutFollowingSymlink
+    ) -> FileOperationKind? {
+        let standardizedSources = sourceURLs.map(\.standardizedFileURL)
+        let dest = destinationDirectory.standardizedFileURL
+        guard !standardizedSources.isEmpty else { return nil }
+
+        for src in standardizedSources where isDirectory(src) {
+            if FileOperationHelpers.isDescendantOrSelf(dest, of: src) {
+                return nil
+            }
+        }
+
+        let resolved: FileOperationKind?
+        if optionPressed && !commandPressed {
+            resolved = allowsCopy ? .copy : nil
+        } else if commandPressed && !optionPressed {
+            resolved = allowsMove ? .move : nil
+        } else if standardizedSources.allSatisfy({ isSameVolume($0, dest) }) {
+            resolved = allowsMove ? .move : (allowsCopy ? .copy : nil)
+        } else {
+            resolved = allowsCopy ? .copy : (allowsMove ? .move : nil)
+        }
+
+        guard let kind = resolved else { return nil }
+        if kind == .move && standardizedSources.allSatisfy({ $0.deletingLastPathComponent().standardizedFileURL == dest }) {
+            return nil
+        }
+        return kind
     }
 }
 

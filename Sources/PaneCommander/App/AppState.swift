@@ -1747,7 +1747,9 @@ final class AppState {
         if prompt.isArchiveExtraction,
            let archiveURL = prompt.archiveURL,
            let entryPaths = prompt.archiveExtractionEntries {
-            pane(prompt.sourceSide).activeTab.clearMarks()
+            if let sourceSide = prompt.sourceSide {
+                pane(sourceSide).activeTab.clearMarks()
+            }
             let queue = operationQueue
             Task {
                 await queue.enqueueExtractArchiveEntries(
@@ -1774,14 +1776,70 @@ final class AppState {
         pane(activePane).requestTableFocus()
     }
 
+    @discardableResult
+    func requestDropTransfer(
+        sourceURLs: [URL],
+        destinationDirectory: URL,
+        kind: FileOperationKind,
+        sourceSide: PaneSide?,
+        destinationSide: PaneSide
+    ) -> Bool {
+        guard kind.isTransfer, !sourceURLs.isEmpty else { return false }
+        let dstTab = pane(destinationSide).activeTab
+        guard !dstTab.isInsideArchive, !dstTab.hasActiveSearchQuery else { return false }
+
+        let sources = sourceURLs.map(\.standardizedFileURL)
+        let destDir = destinationDirectory.standardizedFileURL
+
+        for src in sources where FileOperationHelpers.isDirectoryWithoutFollowingSymlink(src) {
+            if FileOperationHelpers.isDescendantOrSelf(destDir, of: src) {
+                return false
+            }
+        }
+
+        if kind == .move && sources.allSatisfy({ $0.deletingLastPathComponent().standardizedFileURL == destDir }) {
+            return false
+        }
+
+        let conflicts = FileOperationHelpers.detectConflicts(sources: sources, destinationDirectory: destDir)
+        if !conflicts.isEmpty {
+            transferConflictPrompt = TransferConflictPrompt(
+                kind: kind,
+                sourceURLs: sources,
+                destinationDirectory: destDir,
+                conflictingNames: conflicts,
+                sourceSide: sourceSide
+            )
+            return true
+        }
+
+        enqueueTransfer(
+            kind: kind,
+            sourceURLs: sources,
+            destinationDirectory: destDir,
+            resolution: .overwrite,
+            sourceSide: sourceSide
+        )
+        return true
+    }
+
+    func handleExternalDragEnded(in side: PaneSide, operation: NSDragOperation) {
+        guard operation == .move || operation == .delete else { return }
+        let tab = pane(side).activeTab
+        tab.clearMarks()
+        tab.reload(preservingFocus: true)
+    }
+
     private func enqueueTransfer(
         kind: FileOperationKind,
         sourceURLs: [URL],
         destinationDirectory: URL,
         resolution: NameConflictResolution,
-        sourceSide: PaneSide
+        sourceSide: PaneSide?
     ) {
-        pane(sourceSide).activeTab.clearMarks()
+        if let sourceSide {
+            pane(sourceSide).activeTab.clearMarks()
+        }
         let queue = operationQueue
         Task {
             await queue.enqueue(

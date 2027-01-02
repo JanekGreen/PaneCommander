@@ -69,6 +69,8 @@ struct PaneView: View {
                 isSearchFieldFocused: pane.isSearchFieldFocused,
                 isSearchBarVisible: tab.isSearchBarVisible,
                 searchRootURL: tab.hasActiveSearchQuery ? tab.searchResultsState?.rootURL : nil,
+                currentDirectoryURL: tab.currentURL,
+                isInsideArchive: tab.isInsideArchive,
                 focusRequestID: pane.focusRequestID,
                 onSelectionChange: { newIndex in
                     tab.cursorIndex = newIndex
@@ -207,6 +209,18 @@ struct PaneView: View {
                 },
                 onToggleShortcuts: {
                     appState.toggleShortcutsSheet()
+                },
+                onDropTransfer: { urls, destDir, kind, srcSide in
+                    appState.requestDropTransfer(
+                        sourceURLs: urls,
+                        destinationDirectory: destDir,
+                        kind: kind,
+                        sourceSide: srcSide,
+                        destinationSide: side
+                    )
+                },
+                onExternalDragEnded: { operation in
+                    appState.handleExternalDragEnded(in: side, operation: operation)
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
